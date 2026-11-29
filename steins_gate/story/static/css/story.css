@@ -2,7 +2,7 @@
             font-family: "Source Han Sans SC";
             src: local("Source Han Sans SC Medium"),
                  local("SourceHanSansSC-Medium"),
-                 url(ui/fonts/SourceHanSansSC-Medium.subset.woff2) format("woff2");
+                 url(../../../../static/fonts/SourceHanSansSC-Medium.subset.woff2) format("woff2");
             font-weight: 500;
             font-style: normal;
             font-display: swap;
@@ -89,7 +89,11 @@
         .st-bg-layer.is-on { opacity: 1; }
         #canvas {
             display: block; position: fixed; inset: 0;
-            width: 100vw; height: 100vh; object-fit: contain;
+            /* 与背景层 #st-bg-layer 的 background: center/cover 保持同一裁切规则：
+               按视口铺满（垂直不裁、水平居中裁掉两侧背景）。若用 contain，
+               全屏宽高比一变就会把角色画面垂直居中、上下留白，与铺满的背景和
+               底边对齐的 HUD 错位，表现为角色下移、顶部/底部多出空间。 */
+            width: 100vw; height: 100vh; object-fit: cover;
             background: transparent; border: none; outline: none;
             z-index: 1; transition: opacity .25s ease;
         }
@@ -161,20 +165,13 @@
         #st-msg:empty { display: none; }
         #st-progress { font: 500 11px/1 ui-monospace, Consolas, monospace; color: var(--text-3); white-space: nowrap; }
         .st-spacer { flex: 1; }
-        /* 播放/编辑只作并排布局，不再画整组外框：
-           否则「编辑 ↗」会被组外框 + 自身边框夹成双层框，和顶栏其它按钮明显不齐。 */
-        .st-modes {
-            display: flex; align-items: center; gap: 8px;
-        }
-        .st-modes button, #st-save, #st-add-line, #st-full {
+        #st-save, #st-add-line, #st-full {
             background: transparent; color: var(--text-3); cursor: pointer;
             border: 1px solid var(--hairline); border-radius: var(--radius-sm);
             padding: 6px 14px; font-size: var(--fs-base); font-family: inherit;
             transition: color .15s, background .15s, border-color .15s;
         }
-        .st-modes button { border-color: var(--hairline); }
-        .st-modes button:hover { color: var(--text-1); background: var(--accent-soft); }
-        .st-modes button:focus-visible, #st-save:focus-visible, #st-add-line:focus-visible,
+        #st-save:focus-visible, #st-add-line:focus-visible,
         #st-full:focus-visible {
             outline: 2px solid var(--accent); outline-offset: 1px;
         }
@@ -195,17 +192,16 @@
         html:fullscreen #st-full-exit { display: block; }
         #st-add-line { padding: 5px 12px; color: var(--accent); border-color: var(--accent-line); }
         #st-add-line:hover { color: var(--surface-0); background: var(--accent); border-color: var(--accent); }
-        .st-modes button.is-active { color: var(--surface-0); background: var(--accent); border-color: var(--accent); }
-        /* 剧情页→编辑页 / 编辑页→剧情页 的跳转入口，外观与模式按钮一致 */
-        .st-goto-edit, .st-goto-play {
+        /* 编辑页→剧情页的跳转入口，外观与模式按钮一致 */
+        .st-goto-play {
             display: inline-flex; align-items: center; height: 27px; padding: 0 14px;
             text-decoration: none; white-space: nowrap; cursor: pointer;
             font-size: var(--fs-base); font-family: inherit; color: var(--accent);
             background: var(--accent-soft); border: 1px solid var(--accent-line);
             border-radius: 4px; transition: color .15s, background .15s;
         }
-        .st-goto-edit:hover, .st-goto-play:hover { color: var(--surface-0); background: var(--accent); }
-        .st-goto-edit:focus-visible, .st-goto-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+        .st-goto-play:hover { color: var(--surface-0); background: var(--accent); }
+        .st-goto-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
         #st-save[disabled] { opacity: .45; cursor: default; }
         /* 保存按钮就绪态用主色强调，草稿态与可用态一眼可分 */
         #st-save:not([disabled]) { color: var(--surface-0); background: var(--accent); border-color: var(--accent); }
@@ -232,7 +228,7 @@
         #st-hud .hud-dim,
         #st-hud .hud-mid {
             left: 0; top: 790px; width: 1920px; height: 290px;
-            background: url(ui/msgwin_sheet.webp) no-repeat 0 0 / 1920px 2030px;
+            background: url(../ui/msgwin_sheet.webp) no-repeat 0 0 / 1920px 2030px;
         }
         #st-hud .hud-win { background-position: 0 0; }
         #st-hud .hud-lines { background-position: 0 -290px; }
@@ -247,11 +243,9 @@
            s@0 / m@226 / l@592 / ll@1058。JS 按档位写 width + background-position。 */
         #st-hud .hud-name,
         #st-hud .hud-name-w {
-            background: url(ui/nameplate_sheet.webp) no-repeat 0 0 / 1704px 59px;
+            background: url(../ui/nameplate_sheet.webp) no-repeat 0 0 / 1704px 59px;
         }
-        /* 白闪层：原作里名牌底板是 mesh 形变展开的（菱形→纺锤→六边形），
-           已从「领先半个身位的擦除白闪」改为形变层 .hud-name-morph；
-           这层保留 DOM 仅为兼容旧探针/调试，永远隐藏，不参与画面。 */
+        /* 白闪层：名牌底板由 .hud-name-morph 形变展开；本层保留 DOM 供兼容，恒隐藏、不参与画面。 */
         #st-hud .hud-name-w { top: 1014px; height: 59px; opacity: 0; }
 
         /* 名牌白闪层：原作 #mask/2..5 的真实阈值结果已烘焙成白色精灵帧，
@@ -263,7 +257,7 @@
            left/width/top 由 layoutPlate 按档位摆（白闪 65 高、底板 59 高，中心重合，top=1011）。 */
         #st-hud .hud-name-morph {
             top: 1011px; height: 65px;
-            background: url(ui/nameplate_morph.webp) no-repeat 0 0 / 650px 10140px;
+            background: url(../ui/nameplate_morph.webp) no-repeat 0 0 / 650px 10140px;
             will-change: background-position, opacity;
         }
 
@@ -283,7 +277,7 @@
            会让 filter 每帧重算（实测 12.1ms/帧）；亮/暗两态直接烘焙成两帧，连 filter 都省了。 */
         .hud-deco .deco-base {
             display: block; width: 1053px; height: 56px;
-            background: url(ui/deco_sheet.webp) no-repeat 0 0 / 1053px 168px;
+            background: url(../ui/deco_sheet.webp) no-repeat 0 0 / 1053px 168px;
         }
         /* 开屏专用亮起层（MSGWIN.deco_show）：白亮装饰线从正中向两边擦入、再淡出，
            只播一次。独立于 .deco-lit/.deco-chg 的 AUTO 循环扫光，不受 .is-auto 控制。
@@ -291,7 +285,7 @@
         .hud-deco .deco-intro {
             position: absolute; left: 0; top: 0; width: 1053px; height: 56px;
             display: block; pointer-events: none; opacity: 0; visibility: hidden;
-            background: url(ui/deco_sheet.webp) no-repeat 0 -56px / 1053px 168px;
+            background: url(../ui/deco_sheet.webp) no-repeat 0 -56px / 1053px 168px;
             will-change: mask-image, opacity;
         }
         .hud-deco .deco-lit {
@@ -315,7 +309,7 @@
         .hud-deco.is-auto .deco-lit { display: block; }
         .hud-deco .deco-lit i {
             position: absolute; inset: 0; display: block;
-            background: url(ui/deco_sheet.webp) no-repeat 0 -56px / 1053px 168px;
+            background: url(../ui/deco_sheet.webp) no-repeat 0 -56px / 1053px 168px;
             /* 只让 0–43 行跟着左→右扫光；43 行以下那条居中短线归 .deco-chg 管，
                否则它会被这条竖直前沿一起拖成从左往右（原片里它明明是从中间张开） */
             clip-path: inset(0 0 13px 0);
@@ -324,10 +318,9 @@
         }
         @keyframes sg-lit-in { from { opacity: 0; } to { opacity: 1; } }
 
-        /* 下排那条居中短线：左右各一片，从中心向两头推。
-           原片实测（周期 90 帧）：f121 起张开 → f138 满 → f141 起收回 → f158 全暗，
-           峰值正好落在上排全亮的同一帧，所以两头都用 31.5%/34.5% 的同一档。
-           参数：左右各 526.5px；43px 的上裁量把 43 行以下留给这条短线。 */
+        /* 下排居中短线：左右各一片，从中心向两头推。原片周期 90 帧：
+           f121 张开 → f138 满 → f141 收回 → f158 全暗，峰值与上排全亮同帧，
+           故两头共用 31.5%/34.5% 一档。左右各 526.5px，上裁 43px。 */
         .hud-deco .deco-chg {
             position: absolute; left: 0; top: 0; width: 1053px; height: 56px;
             display: none; pointer-events: none;
@@ -335,7 +328,7 @@
         .hud-deco.is-auto .deco-chg { display: block; }
         .hud-deco .deco-chg span {
             position: absolute; top: 0; width: 526.5px; height: 56px; display: block;
-            background: url(ui/deco_sheet.webp) no-repeat 0 -56px / 1053px 168px;
+            background: url(../ui/deco_sheet.webp) no-repeat 0 -56px / 1053px 168px;
             clip-path: inset(43px 0 0 100%);
             animation: sg-lit-in .18s ease both, sg-chg-l 1.5s linear infinite;
         }
@@ -344,13 +337,10 @@
             clip-path: inset(43px 100% 0 0);
             animation: sg-lit-in .18s ease both, sg-chg-r 1.5s linear infinite;
         }
-        /* 关键帧停在 55.9% 而不是 0：短线本身只占每片的后 44%
-           （左片 x 294–526.5、右片 526.5–758），再往外是空的。
-           若一路推到 0，前面 56% 的行程什么都不会发生，等于把张开时长压掉一半。
-           曲线按原片逐帧量出来的（换算成周期百分比）：
-             12.2%(183ms) 起张开 → 一帧内就冲到七成 → 慢爬到 30%(450ms) 满 →
-             停到 34.5%(517ms) → 慢收到 47%(705ms) 还剩两成 → 53.5%(802ms) 收干净。
-           所以不是一条 bezier，直接在中间插值点。 */
+        /* 关键帧停在 55.9%：短线仅占每片后 44%（左片 x 294–526.5、右片 526.5–758），
+           再往外为空。张合曲线按原片逐帧量取（周期百分比）：
+             12.2% 起张开 → 一帧冲到七成 → 30% 满 → 34.5% 停 → 47% 剩两成 → 53.5% 收净。
+           用中间插值点还原，非单一 bezier。 */
         @keyframes sg-chg-l {
             0%, 12.2%     { clip-path: inset(43px 0 0 100%); }
             13.4%         { clip-path: inset(43px 0 0 68.2%); }
@@ -426,7 +416,7 @@
            打字打完才出现、一直转；仅非 AUTO 播放态显示。 */
         #st-gear {
             position: absolute; left: 0; top: 0; width: 32px; height: 32px;
-            background: url(ui/gear_wait.webp) no-repeat 0 0 / 1184px 32px;   /* 1850×50 等比缩到 32 高 */
+            background: url(../ui/gear_wait.webp) no-repeat 0 0 / 1184px 32px;   /* 1850×50 等比缩到 32 高 */
             image-rendering: pixelated;
             filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(0,0,0,.9));
             pointer-events: none;
@@ -456,13 +446,13 @@
         }
         /* 默认 no 态（灰字）；逐类定宽 + background-position 切帧 */
         #st-pcbt .pcbt-system { left: 10px;   top: 1037px; width: 122px;
-            background-image: url(ui/pcbt_system.webp); background-position: 0 0; }
+            background-image: url(../ui/pcbt_system.webp); background-position: 0 0; }
         #st-pcbt .pcbt-auto   { left: 142px;  top: 1037px; width: 92px;
-            background-image: url(ui/pcbt_auto.webp);   background-position: 0 0; }
+            background-image: url(../ui/pcbt_auto.webp);   background-position: 0 0; }
         #st-pcbt .pcbt-skip   { left: 240px;  top: 1037px; width: 92px;
-            background-image: url(ui/pcbt_skip.webp);   background-position: 0 0; }
+            background-image: url(../ui/pcbt_skip.webp);   background-position: 0 0; }
         #st-pcbt .pcbt-phone  { left: 1801px; top: 1037px; width: 107px;
-            background-image: url(ui/pcbt_phone.webp);  background-position: 0 0; }
+            background-image: url(../ui/pcbt_phone.webp);  background-position: 0 0; }
         /* 悬停 → off 白字（原作「可点击」态） */
         #st-pcbt .pcbt-system:hover { background-position: -122px 0; }
         #st-pcbt .pcbt-auto:hover   { background-position: -92px 0; }
@@ -473,6 +463,11 @@
         #st-pcbt .pcbt-auto.is-on,   #st-pcbt .pcbt-auto.is-pressed   { background-position: -184px 0; }
         #st-pcbt .pcbt-skip.is-on,   #st-pcbt .pcbt-skip.is-pressed   { background-position: -184px 0; }
         #st-pcbt .pcbt-phone.is-on,  #st-pcbt .pcbt-phone.is-pressed  { background-position: -214px 0; }
+        /* 手机展开/收起动画播放中：第 4 格灰字+红斜线（不可点），优先级压过 hover/is-on */
+        #st-pcbt .pcbt-phone.is-busy,
+        #st-pcbt .pcbt-phone.is-busy:hover,
+        #st-pcbt .pcbt-phone.is-busy.is-on,
+        #st-pcbt .pcbt-phone.is-busy.is-pressed { background-position: -321px 0; cursor: default; }
         /* 已激活的标签悬停保持橙字、只提亮；按下瞬间压暗；键盘焦点可见 */
         #st-pcbt .pcbt.is-on:hover, #st-pcbt .pcbt.is-pressed:hover { filter: brightness(1.18); }
         #st-pcbt .pcbt:active { filter: brightness(.9); }
@@ -510,10 +505,8 @@
 
         /* 左上角日历子窗口已拆为独立组件：subwin.css + subwin.js */
 
-        /* 即时台词 LIVE 已迁到研究所页（../stage/），此处不再保留拉手/面板样式。
-           .st-live-note 仍被编辑器的说明文案复用，故保留其基础样式。 */
+        /* 即时台词 LIVE 在研究所页（../stage/）；.st-live-note 由编辑器说明文案复用，保留基础样式。 */
         .st-live-note { font-size: 10.5px; line-height: 1.5; color: rgba(230,241,239,.5); margin-top: 6px; min-height: 1em; }
-        .st-live-note.err { color: var(--gold); }
 
         /* ---- 编辑器：四区工作台 -------------------------------------------
            顶栏工具条 / 左导航 / 中(预览+工作区) / 右检查器 / 底部问题面板。
@@ -532,8 +525,7 @@
         }
         html[data-mode="edit"] #st-editor { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
 
-        /* 独立编辑页专属的 #st-bar / #st-editor / #st-full-exit 覆盖已移到 edit/edit.css，
-           story.css 不再写 html[data-editor="1"] 规则（两页耦合点）。 */
+        /* 编辑页专属的 #st-bar / #st-editor / #st-full-exit 样式在 edit/edit.css。 */
         #st-editor:fullscreen { width: 100vw; height: 100vh; }
 
         /* 工具栏主页 / 剧情预览 / 全屏，风格与工作台按钮一致 */
@@ -936,7 +928,7 @@
         .st-field input:hover, .st-field select:hover { border-color: var(--hairline-2); }
         .st-field select:disabled, .st-field input:disabled { opacity: .45; }
         .st-field input::placeholder, .st-bg-search-row input::placeholder { color: var(--text-4); }
-        /* 原生下拉展开项也用深色，和顶栏自定义场景菜单一致（不再弹白菜单） */
+        /* 原生下拉展开项用深色，与顶栏场景菜单一致。 */
         select option { background: #0c1c22; color: var(--text-1); }
         .st-field-note { font-style: normal; font-size: var(--fs-sm); color: var(--text-4); margin-left: 5px; }
         /* 背景：预览缩略图 + 搜索框 + 图库（拖拽源）。搜索框过滤图库，点图库项＝场景背景，拖到行内＝行覆盖 */
@@ -1151,7 +1143,7 @@
             margin-left: 8px; font-size: 11px; letter-spacing: 0;
             color: rgba(230,241,239,.45);
         }
-        /* ---- 行内分块：同一个「第 N 行」里，登台角色是它的一部分，不再单开一节 ---- */
+        /* ---- 行内分块：登台角色属于同一「第 N 行」，不单开一节 ---- */
         .st-sub {
             display: flex; align-items: center; justify-content: space-between; gap: 8px;
             margin: 14px 0 8px; padding-top: 10px;

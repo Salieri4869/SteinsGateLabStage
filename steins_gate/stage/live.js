@@ -1,7 +1,6 @@
-/* 即时台词 LIVE（研究所页）。
-   独立于 main.js / scene_ui.js 的 IIFE 组件，只暴露 window.SGLive。
-   口型走 common/lipsync.js 的 AudioPlayer（getPlayer → window.SGPlayer），
-   台词用自建台词条打字显示；角色固定为研究所当前模型（切换角色会重载页面）。 */
+/* 即时台词 LIVE（研究所页）：独立 IIFE 组件，暴露 window.SGLive。
+   口型用 common/lipsync.js 的 AudioPlayer（getPlayer → window.SGPlayer），
+   台词由自建台词条打字显示；角色为研究所当前模型（切换角色会重载页面）。 */
 (function () {
     'use strict';
 
@@ -309,8 +308,8 @@
         return open;
     }
 
-    /* SGSceneUI.ready 在模型加载前就 resolve，角色名要等 main.js 回写 currentModel 才有。
-       未就绪时短暂轮询，界面一上来就能显示当前角色，不必等用户打开面板。 */
+    /* SGSceneUI.ready 早于模型加载完成，角色名需等 main.js 回写 currentModel；
+       未就绪时短暂轮询，以便界面直接显示当前角色。 */
     var roleRetry = 0;
     function refreshRoleWhenReady() {
         refreshRole();

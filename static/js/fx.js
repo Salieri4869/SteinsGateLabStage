@@ -87,7 +87,7 @@
       resetTimer = setTimeout(function () { root.classList.remove('sg-glitch'); }, 240);
     }
 
-    /* 切换章节时来一记剪辑点：只做 RGB 分离 + 数字抖动，不再全屏闪白 */
+    /* 章节切换的剪辑点：RGB 分离 + 数字抖动。 */
     function cut() {
       if (!level) return;
       burst();

@@ -16,8 +16,9 @@
     })();
     </script>
     <!-- 先加载剧情页共享的播放层/工作台骨架，再叠加编辑页专属样式 -->
-    <link rel="stylesheet" href="story.css">
-    <link rel="stylesheet" href="subwin.css">
+    <link rel="stylesheet" href="static/css/story.css">
+    <link rel="stylesheet" href="static/css/subwin.css">
+    <link rel="stylesheet" href="static/css/phone.css">
     <link rel="stylesheet" href="../edit/edit.css">
     <!-- 两套配色：靠 html[data-theme] 激活其一；默认 teal（青绿），切换记在 localStorage -->
     <link rel="stylesheet" href="../edit/theme-teal.css">
@@ -35,11 +36,12 @@
     <script src="../../common/config_validator.js"></script>
     <script src="../../common/action_config.js"></script>
     <script src="../../common/emote_core.js"></script>
-    <script src="ui/sg-dialog.js"></script>
+    <script src="static/js/sg-dialog.js"></script>
     <!-- 时间轴纯算法（无 DOM）：story.js 与 edit.js 共用，先于两者加载 -->
     <script src="../edit/timeline-core.js"></script>
-    <script src="story.js"></script>
-    <script src="subwin.js"></script>
+    <script src="static/js/story.js"></script>
+    <script src="static/js/subwin.js"></script>
+    <script src="static/js/phone.js"></script>
     <script src="../edit/edit.js"></script>
 </head>
 <body onload="EmoteDriver_Launch(startStory)">
@@ -94,16 +96,21 @@
         <div id="st-caret" class="is-off"></div>
         <div id="st-autoslot" aria-hidden="true">
             <div id="st-autoplate">
-                <img class="ap-base" src="ui/auto_base.webp" alt="">
-                <img class="ap-text" src="ui/auto_text.webp" alt="">
+                <img class="ap-base" src="static/ui/auto_base.webp" alt="">
+                <img class="ap-text" src="static/ui/auto_text.webp" alt="">
             </div>
         </div>
         <!-- 左上角日历子窗口：与剧情页共享同一套坐标和素材，图层由组件注入。 -->
         <div id="st-subwin" aria-hidden="true"></div>
         <button type="button" id="st-auto" aria-pressed="false"
                 title="AUTO：等这句的语音放完自动翻页；点击画面可立即继续">
-            <img id="st-auto-img" src="ui/auto_off.webp" alt="AUTO">
+            <img id="st-auto-img" src="static/ui/auto_off.webp" alt="AUTO">
         </button>
+    </div>
+
+    <!-- 手机界面：与剧情页共用 phone.js 的独立 cover 层，由本行演出里的下拉控制。 -->
+    <div id="st-phone-layer" aria-hidden="true">
+        <div id="st-phone" hidden></div>
     </div>
 
     <!-- 即时台词 LIVE 已迁到研究所页（../stage/index.html），此处不再保留占位 DOM。 -->
@@ -373,7 +380,7 @@
                         <!-- 日历：按本行演出，字段级沿用上一句；有短信≠来短信 -->
                         <section class="wb-linebar st-subwin-props" aria-label="日历">
                             <div class="wb-linebar-head">
-                                <span class="wb-linebar-title">日历 <em class="st-field-note">本行演出 · 留空＝沿用上一句／现实日期</em></span>
+                                <span class="wb-linebar-title"><svg class="wb-voice-ico" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.1" fill="none"/><path d="M2 6.5h12M5 2v3M11 2v3" stroke="currentColor" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>日历 <em class="st-field-note">本行演出 · 留空＝沿用上一句／现实日期</em></span>
                             </div>
                             <div class="st-subwin-row">
                                 <label class="st-field"><span>月</span><input type="number" id="sw-month" min="1" max="12" placeholder="现实"></label>
@@ -389,6 +396,23 @@
                                 </select></label>
                             </div>
                             <div class="st-live-note">有短信＝右上角静态小信封；来短信＝大信封动画并整窗右移；来电＝电话图标。只写改动的字段，其余沿用上一句。</div>
+                        </section>
+
+                        <!-- 手机：本行演出，选择谁掏出手机；留空沿用上一句，「关闭」收起 -->
+                        <section class="wb-linebar st-phone-props" aria-label="手机">
+                            <div class="wb-linebar-head">
+                                <span class="wb-linebar-title"><svg class="wb-voice-ico" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="1.5" width="7" height="13" rx="1.5" stroke="currentColor" stroke-width="1.1" fill="none"/><path d="M7 3.2h2" stroke="currentColor" stroke-width="1.1" fill="none" stroke-linecap="round"/><circle cx="8" cy="13" r=".7" fill="currentColor"/></svg>手机 <em class="st-field-note">本行演出 · 留空＝沿用上一句</em></span>
+                            </div>
+                            <div class="st-subwin-row">
+                                <label class="st-field"><span>可打开的手机 <em class="st-field-note">按底部 PHONE 键展开／再按收回</em></span><select id="phone-role">
+                                    <option value="">沿用上一句</option>
+                                    <option value="none">不可打开</option>
+                                    <option value="okabe">冈部</option>
+                                    <option value="faris">菲利斯</option>
+                                    <option value="mayuri">真由理</option>
+                                    <option value="moeka">萌郁</option>
+                                </select></label>
+                            </div>
                         </section>
 
                         <!-- 角色语音库：角色与搜索同排，窄栏自动堆叠；卡片铺满整个抽屉 -->

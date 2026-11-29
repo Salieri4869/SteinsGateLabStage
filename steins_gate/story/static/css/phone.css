@@ -1,0 +1,21 @@
+/* 手机动画层：四人共用容器，每帧从拼合 WebP 切一片，坐标/切帧由 phone.js 写入。
+   独立 fixed 层，以全屏 1920×1080 为基准：X/Y 各按 vw/1920、vh/1080 缩放，原点贴左上，
+   手机占视口比例恒等于全屏。z-index:4 夹在角色（#canvas z:1）与对话框（#st-hud z:5）之间：
+   手机盖住角色，对话框底条压住其下缘。 */
+#st-phone-layer {
+    position: fixed; left: 0; top: 0;
+    width: 1920px; height: 1080px;
+    transform-origin: 0 0;
+    transform: scale(1, 1);
+    z-index: 4;
+    pointer-events: none;
+}
+#st-phone {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;   /* 默认收起态穿透；展开时由 phone.js 设为 auto 拦截点击 */
+    background-repeat: no-repeat;
+    background-color: transparent;
+}
+#st-phone[hidden] { display: none; }

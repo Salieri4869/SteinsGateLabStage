@@ -197,13 +197,9 @@ class LipSyncPlayer {
     }
 
     // ---- AudioContext ----
-    /* 为什么「总是创建」而不是按 userActivation 预判：
-       浏览器对**已经授权过自动播放的站点**（localhost 常访问、Media Engagement 达标）
-       直接给 running —— 刷新后也能立刻出声、且无警告；只有从未授权过的站点才会被挂起。
-       预判（hasBeenActive / 导航类型）在刷新场景一律是 false，会把已授权站点也误杀，
-       表现就是「不报错、但一点声音都没有」。
-       因此：建了再看 state —— running 直接用；suspended 就**不主动 resume**
-       （非手势栈里的 resume 同样被拒），把手势留给 _armGestureResume。 */
+    /* 总是创建 AudioContext 再读 state，不按 userActivation 预判：已授权站点（localhost、
+       Media Engagement 达标）会直接给 running，刷新后也能出声；预判会在刷新场景误杀。
+       running 直接用；suspended 不主动 resume（非手势栈同样被拒），交给 _armGestureResume。 */
     _context() {
         if (!this.context) {
             const Ctor = window.AudioContext || window.webkitAudioContext;

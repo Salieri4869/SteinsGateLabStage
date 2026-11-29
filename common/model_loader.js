@@ -366,12 +366,10 @@ var ArmPoseConfig = (function () {
         var source = d.source || {};
         var obj = d.object || {};
 
-        /* 改动②：atlas 高度 -> 候选贴图列表（不再假设高度唯一）。
-           有些模型（フェイリスac_イベント衣装）7 张 atlas 里 2752/2480/2072
-           各出现两次，单靠高度会把两张贴图认成同一个 tex#N。
-           这里额外导出每个 tex 的全部 icon 矩形作为「内容指纹」：
-           上传时 hook 直接检查传入的 RGBA 像素在这些矩形里有没有内容，
-           据此判断这次上传的是哪张贴图，不依赖上传顺序、也不读贴图像素区。 */
+        /* atlas 高度 → 候选贴图列表：高度可能重复（如フェイリスac_イベント衣装 7 张中
+           2752/2480/2072 各两张），单靠高度会混淆 tex#N。
+           每个 tex 导出全部 icon 矩形作为内容指纹；上传 hook 检查 RGBA 像素落在哪组矩形，
+           据此判定贴图身份，与上传顺序无关。 */
         var atlases = {}, texHeights = {}, texRects = {}, texCount = 0;
         Object.keys(source).forEach(function (tex) {
             var v = source[tex];
@@ -640,17 +638,11 @@ var ArmPoseConfig = (function () {
             }
         }
 
-        /* 4.0 的 insert 部件在 3.9.8 里不会被删掉：两套手臂的运动层图块会一起画，
-           于是「抬起」状态多出两条垂下的前臂，「放下」状态多出两条无手的断臂
-           （手掌另由 customPartsList 控制，所以只有一套有手）。
-           这些图块不在 customPartsList 里，而挂在 object 运动层
-           「<选项变量> > 追加パーツ」的直接节点上：
-             · 只有这个分支是追加部件本体；EMBED / 胴体 / ジェリー揺れ 分支画的
-               是躯干、裙子和领口装饰，擦掉会破图（已逐矩形实测）。
-             · 手臂贴图是细长竖条（高 >= 200 且高 >= 1.3 * 宽）；衣服大图块虽然
-               也竖长，但不在「追加パーツ」直接节点上，天然被排除。
-           命中的图块并入该选项的 groups，两个状态就成了严格互斥的两套完整手臂。
-           判据纯结构，不写死模型名 / 变量 / 坐标。 */
+        /* 4.0 的 insert 部件在 3.9.8 里不会删除，两套手臂运动层图块会一起画。
+           追加部件本体挂在 object 运动层「<选项变量> > 追加パーツ」的直接节点上：
+             · EMBED / 胴体 / ジェリー揺れ 分支画躯干、裙子、领口，不属于追加部件；
+             · 手臂贴图为细长竖条（高 >= 200 且高 >= 1.3 × 宽），衣服大图块不在该节点上。
+           命中的图块并入该选项 groups，两状态成为互斥的完整手臂。判据纯结构，不写死模型名/变量/坐标。 */
         var usedRects = new Set();
         Object.keys(groups).forEach(function (o) {
             Object.keys(groups[o]).forEach(function (t) {
@@ -729,14 +721,10 @@ var ArmPoseConfig = (function () {
             });
         });
 
-        /* 姿势 = 「某个互斥选择器当前选中的选项」。
-           crossed / hanging 只是旧版单模型 API 的兼容别名，不隐含任何视觉语义：
-           显示标签一律用模型自己的选项名，不再把「抱臂 / 垂手」这种只在某一个
-           模型上成立的猜测套到别的模型。
-           多选择器模型（如椎名まゆりac 同时有 hat_type 与 arm_type）不能默认把
-           sels[0] 当手臂，否则兼容 API 的默认姿势和面板按钮会切到帽子上去；
-           优先选名称含 arm/腕 的组当主姿势选择器，其余组在面板里独立控制。
-           GPU 状态机本身是 selector -> option 的多维状态，不依赖这个概念。 */
+        /* 姿势 = 某个互斥选择器当前选中的选项。crossed / hanging 仅为旧版 API 兼容别名，
+           无视觉语义，显示标签用模型自身的选项名。
+           多选择器模型（如椎名まゆりac 的 hat_type 与 arm_type）取名称含 arm/腕 的组
+           为主姿势选择器，其余组在面板独立控制；GPU 状态机本身是 selector→option 多维状态。 */
         var poses = {}, poseLabels = {}, defaultOptions = {};
         var primary = sels[0] || null;
         if (sels.length > 1) {
@@ -1459,7 +1447,7 @@ const ModelLoader = {
         return result;
     },
 
-    /** 一站式兼容旧用法（不注入姿势配置，仅供不需要切换的调用方） */
+    /** 一站式兼容旧用法，不注入姿势配置。 */
     load(opts) {
         return new Promise((resolve, reject) => {
             try {

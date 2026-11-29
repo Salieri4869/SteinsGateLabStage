@@ -34,7 +34,6 @@
 
     var W = 1920, H = 1080;
     var FPS = 30;
-    var FEATHER = 46;                 // 软边宽度（1920 画布像素）
 
     var PLATE = { s: 226, m: 366, l: 466, ll: 646 };
     var PLATE_ORDER = ['s', 'm', 'l', 'll'];
@@ -52,42 +51,22 @@
     /* name.wipe_*_show：lastTime=30（30fps）。擦入 wrt 1.0→0.01 是连续参数，
        原作只采 20 帧；这里按 60fps 采 39 帧，时长仍是 19/30s。
        白闪淡出 t=19..29 = 0.333s，60fps 下占 20 帧。整段 1 秒 = 60 帧。 */
-    var MORPH = { total: 60, frames: 39, cell: 65, sheetW: 650, ms: 1000,
+    var MORPH = { total: 60, frames: 39, cell: 65, ms: 1000,
                   wipeEnd: 38, fadeEnd: 58, row: { s: 0, m: 1, l: 2, ll: 3 } };
     var NAME_FAMILY = '"Source Han Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif';
     var NAME_WEIGHT = 500;
 
     var el = {};
     /* openSpeed：开场 60 帧按 1.8 倍速跑（≈1.1 秒）。原速 2 秒在剧情页里太拖。 */
-    var opt = { feather: FEATHER, speed: 1, openSpeed: 1.8, base: 'ui/' };
+    var opt = { speed: 1, openSpeed: 1.8, base: 'static/ui/' };
     var st = { open: 0, ready: false, plate: 1, plateW: 0, name: null, raf: 0, fitRaf: 0, caret: true, decoRun: false, auto: false,
                introMarks: [] };   // 开场三段起止时间戳，供验收精确判定串行时序
 
     /* 装饰线跑马灯：底图 1053×56 常亮，上面再叠一份提亮副本，
-       靠 CSS 的 mask 光带 + animation 从左往右无限扫（周期 1.5s，见 index.html 的 sg-sweep）。 */
+       靠 CSS 的 mask 光带 + animation 从左往右无限扫（周期 1.5s，见 story.css 的 sg-sweep）。 */
 
     function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
     function $(id) { return document.getElementById(id); }
-
-    /* 线性擦除：reveal 0 全隐 / 1 全显，边界按 feather 像素做软过渡。
-       宽度只量一次并缓存 —— 这个函数在开场 60 帧里每帧调好几次，
-       每次都读 offsetWidth 会强制同步布局（layout thrashing）。 */
-    function wipe(node, reveal, feather) {
-        if (!node) return;
-        var w = node.__wipeW;
-        if (!w) {
-            w = node.offsetWidth;
-            if (w > 0) node.__wipeW = w;      // 还没布局完就别缓存，留到下次再量
-        }
-        if (!w) w = W;
-        var f = ((feather == null ? opt.feather : feather) / w) * 100;
-        var edge = reveal * (100 + f * 2) - f;
-        var a = Math.max(-f, Math.min(100 + f, edge));
-        var css = 'linear-gradient(90deg, #000 ' + a + '%, rgba(0,0,0,0) ' + (a + f) + '%)';
-        node.style.webkitMaskImage = css;
-        node.style.maskImage = css;
-        node.style.visibility = reveal <= 0.0015 ? 'hidden' : 'visible';
-    }
 
     /* 两侧向中间的对称擦入：reveal 0 全隐 / 1 全显。
        录像里白线是从左右两头往中间铺（第 1 帧只有边框和角标、第 2 帧才铺满），
@@ -141,24 +120,14 @@
         node.style.visibility = a <= 0.002 ? 'hidden' : 'visible';
     }
 
-    /* 中间那块深色窗芯：从正中向左右撑开（录像第 3→4 帧黑色区域由窄变宽） */
-    function openCenter(node, reveal, max) {
-        if (!node) return;
-        var r = clamp01(reveal);
-        var x = (1 - r) * 50;
-        node.style.clipPath = 'inset(0 ' + x + '% 0 ' + x + '%)';
-        fadeLayer(node, r, max);
-    }
-
     /* ---------- 装饰线跑马灯 ---------- */
 
-    /* 装饰线只搭一次骨架：暗态底图（AUTO 关闭时的常态）+ 两层高亮。
-       亮/暗两态是同一张竖排精灵图 deco_sheet.webp 的前两帧（y=0 暗 / y=-56 亮），
-       不再用 filter 硬提亮；取帧只改 background-position 的 Y。
-       这 1053×56 的图里其实是两个件，动画规律不一样，必须拆开：
-         上排主图案 —— 一条竖直硬边前沿从左扫到右、再扫一次收走（.deco-lit，CSS 里带 mask 动画）；
-         下排居中短线 —— 从中间往两头张开再收回（.deco-chg，左右两片用 clip-path 推）。
-       并且只有 .hud-deco.is-auto 时才 display，AUTO 关掉就纯静态、零动画开销。 */
+    /* 装饰线骨架：暗态底图 + 两层高亮。亮/暗两态取自 deco_sheet.webp 前两帧
+       （y=0 暗 / y=-56 亮），取帧只改 background-position 的 Y。
+       1053×56 的图含两个动画规律不同的件：
+         上排主图案 —— 硬边前沿左→右扫过再收走（.deco-lit，CSS mask 动画）；
+         下排居中短线 —— 从中间向两头张开再收回（.deco-chg，clip-path 推）。
+       仅 .hud-deco.is-auto 时显示，AUTO 关闭即静态无动画。 */
     function buildDeco() {
         if (!el.deco || el.decoLit) return;
         var sheetSrc = opt.base + 'deco_sheet.webp';
@@ -174,7 +143,7 @@
         el.deco.appendChild(wrap);
 
         /* 下排短线：左片显示整图 0–526.5px、右片显示 526.5–1053px，
-           各自从贴合中线的那一侧向外推（细节见 index.html 的 sg-chg-l / sg-chg-r） */
+           各自从贴合中线的那一侧向外推（细节见 story.css 的 sg-chg-l / sg-chg-r） */
         var chg = document.createElement('div');
         chg.className = 'deco-chg';
         var halves = ['chg-l', 'chg-r'].map(function (cls) {
@@ -280,15 +249,14 @@
         wipeSides(el.lines, lineReveal);
         fadeLayer(el.lines, lineReveal, 1);
 
-        /* 0348/0355/0356 是遮罩图案，不是可见层：旧实现叠的 dark/dim/mid 三层全部熄灭，
-           它们保留在 DOM 里只为兼容旧版探针/调试对照，不参与画面。 */
+        /* 0348/0355/0356 为遮罩图案层，保留在 DOM 供兼容，恒隐藏、不参与画面。 */
         fadeLayer(el.dark, 0);
         fadeLayer(el.dim, 0);
         fadeLayer(el.mid, 0);
 
-        /* 装饰线和名牌不再由本函数驱动 —— 原作是 show 播完（t=59）才触发
-           deco_show → name，三段【串行】。见 open() 与 runDecoShow()。
-           setWindow(t) 是验收用的调试接口，要能独立摆出对话框某一帧，这里保持只铺窗底/白线。 */
+        /* 本函数只铺窗底与白线。装饰线与名牌由 open() / runDecoShow() 驱动：
+       原作在 show 播完（t=59）后才触发 deco_show → name，三段串行。
+       setWindow(t) 为验收调试接口，可独立摆出对话框某一帧。 */
         if (el.hud) el.hud.classList.toggle('is-open', t > 58);
     }
 
@@ -386,7 +354,6 @@
             n.style.width = spec.width + 'px';
             n.style.top = PLATE_TOP + 'px';
             n.style.backgroundPosition = (-PLATE_X[spec.size]) + 'px 0';   // 雪碧图按档位取片
-            n.__wipeW = 0;                  // 宽度换档了：让 wipe 下次重新量一次
         });
         /* 白闪层尺寸取自 white 素材（比底板宽/高几像素），中心与底板对齐；
            取帧行按档位，帧号由 paintPlate 按 wrt 进度驱动。 */
@@ -404,15 +371,13 @@
         el.nameText.style.width = spec.width + 'px';
         el.nameText.style.top = PLATE_TOP + 'px';
         el.nameText.style.fontSize = spec.font + 'px';
-        /* 竖直方向不再试凑行高，直接把「字形墨迹的中心」摆到六边形中线上。
-           line-height:1 时行盒只有 1em，而字体盒（fontBoundingBox）比 1em 高，
-           浏览器把字体盒在行盒里居中，于是基线位置可以算出来：
+        /* 竖直方向把「字形墨迹的中心」对齐六边形中线。line-height:1 时行盒高 1em，
+           浏览器将更高的字体盒在行盒内居中，基线可由此算出：
              行盒顶 = (盒子高 - 字号) / 2
              基线   = 行盒顶 + (字号 - 字体盒高) / 2 + 字体盒上沿
              墨迹中心 = 基线 + (墨迹下沿 - 墨迹上沿) / 2
-           与 PLATE_MID 的差就是要抬的量：随字号等比，缩字号、长名字都成立。
-           度量统一在 MEASURE_PX 上取再按比例缩 —— canvas 给的字体度量是整数，
-           小字号直接量会被取整吃掉半个像素（26px 实测差 0.5px）。 */
+           与 PLATE_MID 之差即抬高量，随字号等比。度量在 MEASURE_PX 取再按比例缩，
+           避免 canvas 的整数度量在小字号下被取整吃掉半像素。 */
         var txt = el.nameText.textContent || '';
         var m = metrics(txt, MEASURE_PX);
         var shift;
@@ -658,9 +623,8 @@
         primeName: function (text) { setName(text, true); },
         /* AUTO 开关：只有开着的时候装饰线才跑「充能」，关掉退回静态暗态 */
         setAuto: setAuto,
-        /* 直接跳到开场动画的第 t 帧（0–59），调试/验收用。
-           为兼容原有探针：同时按老的 t=39→59 映射摆出名牌三态、按 t≥50 摆出装饰线。
-           正常播放不走这里 —— open() 里三段是串行的。 */
+        /* 跳到开场动画第 t 帧（0–59），供调试/验收。兼容旧探针：按 t=39→59 摆名牌三态、
+           t≥50 摆装饰线。正常播放走 open() 的串行流程。 */
         setWindow: function (t) {
             t = Math.max(0, Math.min(59, t));
             paintWindow(t);

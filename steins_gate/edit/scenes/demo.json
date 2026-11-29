@@ -14,7 +14,8 @@
       "background": "background.jpg",
       "subwin": {
         "notify": "mail"
-      }
+      },
+      "phone": "okabe"
     },
     {
       "role": "红莉栖",

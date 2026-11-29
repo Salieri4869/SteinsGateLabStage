@@ -1,17 +1,16 @@
 /* 左上角日历子窗口组件（subwindow.psb.m）。
-   独立文件：不写进 story.js，只暴露 window.Subwin 并接管 ST.setSubwin / ST.setSubwinFromScene。
-   图集 ui/subwindow.webp 按语义重排成规整网格，坐标可算，不再逐切片记 x/y/w/h/ox/oy。
-   notify 四态：none=无通知 / mail=有短信（右上角静态小信封）/ recv=来短信（大信封动画 + 整窗右移）/ phone=来电。
-   有短信与来短信是两个独立状态，不能混成一个。 */
+   独立模块，暴露 window.Subwin，并接管 ST.setSubwin / ST.setSubwinFromScene。
+   图集 ui/subwindow.webp 为规整网格，切片坐标由语义值算出。
+   notify 独立四态：none 无通知 / mail 有短信（右上角静态小信封）/ recv 来短信（大信封动画 + 整窗右移）/ phone 来电。 */
 (function () {
     'use strict';
 
-    /* 图集布局（512x336，来自原始素材重排）：
+    /* 图集布局（512×336）：
        底板        y=0    x=0    w404 h156  origin(205,78)
        通知图标    y=160  大信封 x0 / 小信封 x144 / 电话 x178 / 点 x210
        数字 0..9   y=228  每格 32x47，origin(16,23)，x = 数字 × 32
        星期 日..六 y=280  每格 72x20，origin(36,10)，x = 星期 × 72
-       因此数字/星期坐标直接由值算出，日期不需要 1..31 的查表。 */
+       数字与星期坐标由值算出，日期无需 1..31 查表。 */
     var F = {
         base: [0,0,404,156,205,78],
         recv: [0,160,72,50,36,25],
@@ -77,7 +76,7 @@
     }
 
     /* HUD 按宽度缩放并贴底；视口偏矮时顶部会被 #st-bar 盖住。
-       把子窗口整体下移到顶栏下方，而不是改图集内的相对坐标。 */
+       子窗口整体下移到顶栏下方，图集内相对坐标不变。 */
     function layout() {
         if (!wrap || !wrap.parentElement) return;
         var hud = wrap.parentElement;
@@ -125,11 +124,11 @@
         el.style.top = Math.round(top) + 'px';
     }
 
-    function placeInSlot(el, frame, slot, dx) {
+    function placeInSlot(el, frame, slot) {
         var ic = icon(frame);
         var origin = icon(F.base);
         place(el, frame,
-            origin.ox + slot[0] + (dx || 0) - ic.ox,
+            origin.ox + slot[0] - ic.ox,
             origin.oy + slot[1] - ic.oy);
     }
 
@@ -186,7 +185,7 @@
         var prevNotify = last ? last.notify : null;
         place(parts.base, F.base, 0, 0);
         /* 来短信态：圆形头像里的大信封，静止时按 JSON 的 60 帧呼吸缩放。 */
-        placeInSlot(parts.recv, F.recv, [D.recv.dx, D.recv.dy], 0);
+        placeInSlot(parts.recv, F.recv, [D.recv.dx, D.recv.dy]);
         parts.recv.style.setProperty('--sw-recv-scale', D.anim.mail.peak);
         parts.recv.style.setProperty('--sw-recv-dur', animSec(D.anim.mail.breathe));
         parts.phone.style.setProperty('--sw-phone-peak', D.anim.phone.peak);
@@ -202,15 +201,15 @@
 
         /* 数字/星期坐标 = 值 × 格宽，日期按十位/个位拆开，无需 1..31 查表。 */
         parts['month-tens'].hidden = monthTens === 0;
-        if (monthTens) placeInSlot(parts['month-tens'], digit(monthTens), D.slots.monthTens, 0);
-        placeInSlot(parts.month, digit(monthFull % 10), D.slots.month, 0);
+        if (monthTens) placeInSlot(parts['month-tens'], digit(monthTens), D.slots.monthTens);
+        placeInSlot(parts.month, digit(monthFull % 10), D.slots.month);
         parts['day-tens'].hidden = dayTens === 0;
-        if (dayTens) placeInSlot(parts['day-tens'], digit(dayTens), D.slots.dayTens, 0);
-        placeInSlot(parts['day-ones'], digit(day % 10), D.slots.day, 0);
-        placeInSlot(parts.dot, F.dot, D.slots.dot, 0);
-        placeInSlot(parts.week, weekday(week), D.slots.week, 0);
-        placeInSlot(parts.mail, F.mail, D.slots.mail, 0);
-        placeInSlot(parts.phone, F.phone, D.slots.phone, 0);
+        if (dayTens) placeInSlot(parts['day-tens'], digit(dayTens), D.slots.dayTens);
+        placeInSlot(parts['day-ones'], digit(day % 10), D.slots.day);
+        placeInSlot(parts.dot, F.dot, D.slots.dot);
+        placeInSlot(parts.week, weekday(week), D.slots.week);
+        placeInSlot(parts.mail, F.mail, D.slots.mail);
+        placeInSlot(parts.phone, F.phone, D.slots.phone);
 
         /* 有短信：只有右上角静态小信封；来短信：小信封仍在，额外叠大信封动画并右移。 */
         parts.mail.hidden = notify !== 'mail' && notify !== 'recv';

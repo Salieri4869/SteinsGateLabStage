@@ -94,8 +94,8 @@
             configSource = loaded.source || '';
         }
 
-        /* emoteplayer.js 是 class 声明，属于全局词法绑定而非 window 属性，
-           所以这里必须用裸标识符，不能写 root.EmotePlayer */
+        /* emoteplayer.js 以 class 声明，属全局词法绑定而非 window 属性，
+           须用裸标识符引用。 */
         if (typeof EmotePlayer === 'undefined') throw new Error('EmotePlayer 未加载');
         var dpr = root.devicePixelRatio || 1;
         var bufW = Math.min(Math.round(root.innerWidth * dpr), MAX_TEXTURE_SIZE);
@@ -135,18 +135,21 @@
                  armPose: pose, canvas: canvas };
     }
 
-    /* 响应式布局：视口高度 → 缩放（600px 0.3 / 1600px 0.9 线性），
-       再用 coord 做垂直居中。缓冲层只初始化一次，之后不再改 canvas.width/height。
+    /* 布局：视口高度 → 缩放（600px 0.3 / 1600px 0.9 线性），再按 coord 垂直居中。
+       渲染缓冲在首次 createRenderCanvas 时按视口分配一次，scale / coord 锁定该尺寸计算，
+       显示尺寸交给 CSS object-fit 铺满，避免全屏放大后底部溢出被裁。
+       剧情页用 cover，与背景层同为垂直铺满、水平居中裁，全屏与非全屏显示一致。
+
        opts: {
          verticalOffsetRatio —— 0.5 居中，小于 0.5 上移（默认 0.5）
-         debug               —— 打印缓冲层/尺寸日志（播放页与剧情页默认关）
+         debug               —— 打印缓冲层/尺寸日志（默认关）
        } */
     function createLayout(player, canvas, opts) {
         opts = opts || {};
         var baseCoord = [player.coord[0], player.coord[1]];
         var offsetRatio = opts.verticalOffsetRatio != null ? opts.verticalOffsetRatio : 0.5;
         var debug = !!opts.debug;
-        var initialized = false;
+        var fixed = null;   // 首次布局基准：{ w, h, bw, bh }，之后不再随视口变化
         var frame = null;
 
         function heightRatio(height) {
@@ -167,24 +170,25 @@
                 bw = Math.round(bw * k);
                 bh = Math.round(bh * k);
             }
+            /* 显示尺寸始终跟随视口；布局基准与缓冲只在首次固定 */
             canvas.style.width = w + 'px';
             canvas.style.height = h + 'px';
-            if (!initialized) {
+            if (!fixed) {
                 canvas.width = bw;
                 canvas.height = bh;
-                initialized = true;
+                fixed = { w: w, h: h, bw: bw, bh: bh };
                 if (debug) console.log('🖼 缓冲层: ' + bw + '×' + bh + '（此后不变）');
             }
-            player.scale = heightRatio(h);
+            player.scale = heightRatio(fixed.h);
             var c = player.coord;
             c[0] = baseCoord[0];
-            c[1] = baseCoord[1] - (0.5 - offsetRatio) * bh;
+            c[1] = baseCoord[1] - (0.5 - offsetRatio) * fixed.bh;
             player.coord = c;
             if (typeof EmotePlayer !== 'undefined' && EmotePlayer.device) {
                 EmotePlayer.device.invalidateAnimation();
             }
             if (debug) {
-                console.log('📐 display=' + w + '×' + h + ' buf=' + bw + '×' + bh
+                console.log('📐 display=' + w + '×' + h + ' buf=' + fixed.bw + '×' + fixed.bh
                     + ' scale=' + player.scale.toFixed(3));
             }
         }
@@ -251,10 +255,12 @@
                  armPose: pose, canvas: canvas };
     }
 
-    /* 多角色布局：与 createLayout 一样用视口高度算基准缩放，但每个角色可各自
+    /* 多角色布局：与 createLayout 一样用「首次视口高度」算基准缩放，但每个角色可各自
        指定水平位置 x（画布宽度比例，0 居中 / -1 最左 / +1 最右）、垂直位置 y
        （画布高度比例，0 为基准线 / +1 上移 / -1 下移）与缩放系数 scale。
        所有角色共用一块 canvas 与一条 resize 监听；coord 是 SDK 内部缓冲坐标。
+       同 createLayout：scale / coord 锁定首次缓冲尺寸，显示交给 CSS 等比缩放，
+       避免全屏时视口变大导致模型按大视口重排、溢出旧缓冲被裁切。
        members: [{ player, x, y, scale }]（运行时原地改这个数组后再调 apply() 即可）
        opts: { verticalOffsetRatio, canvas, debug } → { apply, heightRatio } */
     function createCastLayout(members, opts) {
@@ -263,7 +269,7 @@
         var offsetRatio = opts.verticalOffsetRatio != null ? opts.verticalOffsetRatio : 0.5;
         var debug = !!opts.debug;
         var baseOf = [];                    // 按 player 记住原始 coord，重建 stage 时不漂移
-        var initialized = false;
+        var fixed = null;                   // 首次布局基准：{ w, h, bw, bh }，之后不再随视口变化
         var frame = null;
 
         function heightRatio(height) {
@@ -307,17 +313,18 @@
                 bw = Math.round(bw * k);
                 bh = Math.round(bh * k);
             }
+            /* 显示尺寸跟随视口；scale/coord 锁定首次缓冲，显示交给 CSS 等比缩放 */
             if (canvas) {
                 canvas.style.width = w + 'px';
                 canvas.style.height = h + 'px';
-                if (!initialized) {
+                if (!fixed) {
                     canvas.width = bw;
                     canvas.height = bh;
-                    initialized = true;
+                    fixed = { w: w, h: h, bw: bw, bh: bh };
                 }
             }
             if (!baseOf.length) rememberBase();
-            var base = heightRatio(h);
+            var base = heightRatio(fixed.h);
             members.forEach(function (m, i) {
                 var baseC = baseFor(m.player);
                 var x = Number(m.x) || 0;                 // 画布宽度比例
@@ -326,8 +333,8 @@
                 m.player.scale = base * mul;
                 // x=-1 贴左、+1 贴右：可移动范围约半个画布宽，避免角色被裁掉
                 // y=+1 上移、-1 下移：同样用半个画布高作满幅；coord 纵向向上为负
-                m.player.coord = [baseC[0] + x * bw * 0.5,
-                                  baseC[1] - (0.5 - offsetRatio) * bh - y * bh * 0.5];
+                m.player.coord = [baseC[0] + x * fixed.bw * 0.5,
+                                  baseC[1] - (0.5 - offsetRatio) * fixed.bh - y * fixed.bh * 0.5];
             });
             if (typeof EmotePlayer !== 'undefined' && EmotePlayer.device) {
                 EmotePlayer.device.invalidateAnimation();

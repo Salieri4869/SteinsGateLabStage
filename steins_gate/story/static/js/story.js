@@ -38,6 +38,7 @@
         sel: 0, typing: false, typeTimer: null, autoTimer: null,
         // autoOn 是播放界面的总开关（对话框右下角 AUTO），与台词无关
         autoOn: false, autoReady: false, lineVoice: null,
+        phoneRole: '',   // 当前行「可打开的手机」；仅由 PHONE 按钮消费，不自动弹出
         introPending: false,   // 开场动画还没放完、首句尚未落字：此时 AUTO 不许抢跑
         typeDone: null, seq: 0, lineStart: 0,
         bg: null, models: null, voices: {},
@@ -69,22 +70,14 @@
     // 上下场与背景切换的默认淡化时长（ms）。写 0 才是瞬间显隐。
     var DEFAULT_FADE_MS = 300;
 
-    /* 眨眼：只做「跟随 + 补眼皮」，节奏全交给 wasm 自带的自动眨眼。
-       实测（2026-11-20）：
-         · SDK 每 1.3–3s 以 10 帧一组的曲线把 face_eye_open 从**基线**抬到 10 再落回基线
-           （基线不一定是 0：表情会把它抬高，鈴羽「生气」=2、紅莉栖「吃惊」=8），
-           红莉栖和鈴羽**都会**被推（此前「鈴羽不动」是测在 hide=true 上，假象）。
-         · 这一路只驱动单数 face_eye_open（眼内阴影/瞳线/高光）；
-           真正闭眼的是 face_eye_open_l / _r（左右眼睑线，0 睁 / 10 閉じ / 55 全闭）。
-       实现用 setVariableDiff（module = BLINK_MODULE）：diff 叠加在「当前基准」上，
-       所以动作 variables 正在渐变、dev panel 手动调表情这两个写入方都不用避让，
-       停手时把 diff 写回 0，当前基准自己就露出来了，不需要快照、也不需要还原 base。
-         · 唯一纪律：diff 常驻、没有 remove 接口 → 每个退出路径都必须显式写 0
-           （stopBlink / 动作换掉眼皮变量 / 关闭眨眼），漏一处就永久带偏移量。
-         · 绝不与 setVariable 混写同一个 label：两者相加，会重复计入。
-       gate 只回答「这个动作结束时眼皮本来闭着吗」，用作模型未就绪时的兜底；
-       数值计算一律读实时基准。眼皮本来就已经闭着（基准 ≥ closeValue，如 閉じ / 笑閉じ）
-       就不跟，等于自然不眨。 */
+    /* 眨眼：跟随 wasm 自动眨眼并补眼皮，节奏由 wasm 决定。
+       SDK 每 1.3–3s 以 10 帧曲线把 face_eye_open 从基线抬到 10 再落回；基线可因表情抬高
+       （鈴羽「生气」=2、紅莉栖「吃惊」=8）。这一路只驱动 face_eye_open（眼内阴影/瞳线/高光），
+       真正闭眼的是 face_eye_open_l / _r（左右眼睑线，0 睁 / 10 閉じ / 55 全闭）。
+       实现用 setVariableDiff（module = BLINK_MODULE），diff 叠加在当前基准上：动作渐变与
+       dev panel 调表情均无需避让；diff 常驻且无 remove 接口，每个退出路径须显式写 0，
+       且不与 setVariable 混写同一 label。gate 仅在模型未就绪时兜底，数值读实时基准；
+       基准已达 closeValue（如 閉じ / 笑閉じ）则不跟随，视为自然不眨。 */
     var DEFAULT_BLINK = {
         closeValue: 10      // 满闭值：閉じ = 10（frameList：0 睁 / 5 半闭 / 10 全闭 / 20 笑闭）
     };
@@ -157,13 +150,10 @@
         });
     }
 
-    /* 卡片上「换角色」：让新角色完整继承旧角色在本场的身份与行为。
-       只改 slot.role 会留下幽灵引用——剧本行的说话者/上下场/走位/cues 仍挂在旧角色名下，
-       表现为「换了模型，原来的动作和登场还在」。这里把这些引用一并改名：
-         · 登场槽位的 role
-         · 每行的说话者 role、enter/exit 数组、move 键、cues 键
-       行级 action/voice 属于说话者，随 role 改了自然跟着走；cast.json 的绑定/动作宏不动。
-       若新角色本来就在台或已在别处被引用，同名键会以新角色为准覆盖，避免两份行为打架。 */
+    /* 卡片「换角色」：让新角色完整接管旧角色在本场的身份与行为。
+       一并改写登场槽位 role、每行的说话者 role、enter/exit 数组、move 与 cues 键；
+       行级 action/voice 随说话者自动跟随，cast.json 的绑定/动作宏不变。
+       新角色若已在台或被引用，同名键以新角色覆盖。 */
     function reassignRoleInScript(from, to) {
         if (!from || !to || from === to) return;
         (state.baseStage || []).forEach(function (s) {
@@ -257,12 +247,6 @@
         var p = playerOf(role);
         if (p && !p.hide) p.setVariable('face_talk', 0, 0);
     }
-    function eachAudio(fn) {
-        Object.keys(audioPool).forEach(function (r) {
-            try { fn(audioPool[r], r); } catch (_) { /* 忽略单台失败 */ }
-        });
-    }
-
     /* ---- 每行每角色的演出指令 ----------
        说话者沿用它自己的行级 action / voice；同台其他人的写在 line.cues[角色]。
        cues 里显式写了的角色（含说话者）以 cues 为准。 */
@@ -364,14 +348,12 @@
     }
 
     /* ---------- 眨眼 ----------
-       节奏不排：wasm 自带的自动眨眼每 1.3–3s 把 face_eye_open 沿 10 帧曲线从基线抬到
-       10 再落回基线，红莉栖和鈴羽都会（此前「鈴羽不动」是测在 hide=true 上，假象）。
-       这一路只驱动单数变量（眼内阴影 / 瞳线 / 高光），真正闭眼的是
-       face_eye_open_l / _r。所以这里每帧跟随一次，用 diff 只写「增量」：
+       wasm 自动眨眼每 1.3–3s 把 face_eye_open 沿 10 帧曲线从基线抬到 10 再落回。
+       这一路只驱动单数变量（眼内阴影/瞳线/高光），真正闭眼的是 face_eye_open_l / _r。
+       每帧跟随一次，用 diff 只写增量：
            k    = (track - 基线) / (10 - 基线)
            diff = (closeValue - 眼皮基准) * k
-       基数是 wasm 自己维护的，我们既不读也不改，所以动作 variables 正在渐变、
-       dev panel 手动调表情都不会被我们拍平；track 落回基线时 diff 写成 0 就收手。 */
+       基数由 wasm 维护，不读不改，故动作渐变与手动调表情不被拍平；track 落回基线时写 0。 */
     var blinkPool = {};        // role -> { cfg, sig, track, vars, gate, last, trBase, lastV, lastT, fastUntil, topAt }
     var blinkRaf = null;
 
@@ -458,24 +440,12 @@
         state.stage.forEach(function (s) { startBlink(null, s.role); });
     }
 
-    /* 一帧：只跟随，不排任何定时器。v 是 SDK 当前推到的值（0..10）。
-       写的永远是「增量」：睁着 → 0（幂等于不干预），眨 → 补到满闭还差的那一段。
-       diff 由 wasm 叠加在当前基准上，所以动作 variables 的渐变不会被我们拍平。
-
-       **为什么要「相对基线」而不是 v / 10**：face_eye_open 不是只有 SDK 在写，
-       动作/表情也会把它推到一个新的静止值，而且就停在那儿：
-         红莉栖「吃惊」= 8、铃羽「生气」= 2、铃羽「摇头」(困る01) 直接顶到 10。
-       拿绝对值当比例的话：
-         · 吃惊时 k 常驻 0.8 → 眼皮平时就半闭，眨眼只剩 8→10 这 2 个单位 = 「只眨一点点」；
-         · 摇头时 track 顶在 10 不动 → k 恒为 1 → diff 恒为 close → 一直闭着眼，
-           而且 diff 是常驻的，下一句、重播都还带着它（「SERN在2036年」也闭眼就是这么来的）。
-       所以这里维护一条「静止基线」trBase：只有相对基线的抬升才算眨眼，
-       顶在满闭超过 BLINK_TOP_MS 还不落 = 动作把眼睛压住了，改认作基线（不再叠加）。
-
-       **补多少**：眼皮基准不是 0（吃惊 -5 / 生气 4），直接 +close 会闭不满或闭过头
-       （生气 4+10=14 早就越界）。按「补到 close 还差多少」算：
+    /* 单帧跟随：v 为 SDK 当前值（0..10），不排定时器。写的是增量——睁着写 0，
+       眨时补到满闭所差的一段；diff 由 wasm 叠加，不拍平动作渐变。
+       相对「静止基线」trBase 计算：只有相对基线的抬升算眨眼，顶在满闭超过 BLINK_TOP_MS
+       视为动作压住眼睛，改认作基线。补量按「距 close 还差多少」：
            眼皮 = 基准 + (close - 基准) * k
-       k=1 时正好落在 close（全闭），k=0 时 diff=0（露出表情原本的睁眼度）。 */
+       k=1 落在 close，k=0 则露出表情原本的睁眼度。 */
     function blinkStep(role) {
         var b = blinkPool[role];
         var p = playerOf(role);
@@ -535,8 +505,8 @@
         if (Object.keys(blinkPool).length) blinkRaf = requestAnimationFrame(blinkFrame);
     }
 
-    /* 眨眼配置一律取角色级（cast.json 的 blink）：动作不再单独覆盖。
-       act 只用来取「眼皮基准快照」——动作 variables 可能本来就把它压到满闭。 */
+    /* 眨眼配置取角色级（cast.json 的 blink）；act 仅用于取眼皮基准快照，
+       因动作 variables 可能已将眼皮压到满闭。 */
     function startBlink(act, role) {
         var cfg = blinkRole(role);
         if (!cfg.on) { stopBlink(role); return; }
@@ -568,12 +538,9 @@
         }
         if (blinkRaf === null) blinkRaf = requestAnimationFrame(blinkFrame);
     }
-    /* 显隐模型。fadeMs>0 时走 SDK 的 setGlobalAlpha，让 wasm 自己插值透明度：
-         · 淡出保持 hide=false —— practicalHide 依赖 wasm 里的 _globalA 才能判零停渲染，
-           提前 hide 会让 wasm 挂起、插值卡在半路。
-         · 淡入先解除 hide，再从 0 强制起渐变 —— SDK 里 _globalA 已是目标值会直接 return，
-           不先归零就会「瞬间出现」而不是淡入。
-       fadeMs=0 / 重放 / 编辑预览走原来的瞬时 hide 切换，并复位 alpha。 */
+    /* 显隐：fadeMs>0 走 SDK setGlobalAlpha 由 wasm 插值。淡出保持 hide=false（practicalHide
+       依赖 _globalA 判零停渲染）；淡入先解除 hide 再从 0 起渐变（SDK 中 _globalA 已是目标值
+       会直接返回）。fadeMs=0 / 重放 / 编辑预览用瞬时 hide 切换并复位 alpha。 */
     function applyVisible(slot, visible, fadeMs) {
         var p = playerOf(slot.role);
         if (!p) return;
@@ -782,10 +749,7 @@
 
     /* ---- 背景图库：拖拽源，只有这里的图片能拖 ---- */
     var BG_MIME = 'application/x-emote-bg';   // 自定义类型：外部文件拖入时 types 里没有它
-    /* 行的有效背景：区分「没写这个字段」和「显式写成空串」。
-       以前一律用 line.background || scene.background，导致删掉行级覆盖后
-       场景默认背景又把段撑回来，Backspace 看着像没生效。
-       现在空串＝这一行明确不要背景，不再回退到场景默认。 */
+    /* 行的有效背景区分「未写」与「显式空串」：空串表示该行明确不要背景，不回退场景默认。 */
     function bgOfLine(line) {
         return window.TimelineCore.bgOfLine(line, state.scene && state.scene.background);
     }
@@ -1228,6 +1192,22 @@
     function syncSubwin(idx) {
         if (window.Subwin) window.Subwin.set(subwinAt(idx));
     }
+    /* 手机界面按句演出：场景 phone 打底，逐行把写过的值叠上去。
+       'none' 是有效值（明确收起），留空＝沿用上一句。 */
+    function phoneAt(idx) {
+        var v = state.scene && state.scene.phone;
+        var list = lines();
+        for (var i = 0; i <= Math.min(Math.max(0, idx | 0), list.length - 1); i++) {
+            var p = list[i] && list[i].phone;
+            if (p !== undefined && p !== null && p !== '') v = p;
+        }
+        return v || '';
+    }
+    /* 手机不随台词自动弹出：只把本行「可打开的手机」记进 state，
+       真正展开/收起由底部 PHONE 按钮（edit.js 的 pcbt 委托）触发。 */
+    function syncPhone(idx) {
+        state.phoneRole = phoneAt(idx);
+    }
     /* 编辑态试听：只有点右侧「播放」才走到这里；再点同一段＝停止（带该段 fadeOut） */
     function previewBgm(j) {
         var b = bgmList()[j];
@@ -1282,10 +1262,8 @@
         renderBgmPicker();
     }
 
-    /* 声效清单：只认 static/sfx/，扫到什么就是什么；目录为空或不存在也保持空，
-       不再退回 bgm 清单（bgm 曲目不是声效，混进来只会误导）。
-       失败静默为空，不影响编辑。
-       provided 可选：外部显式指定清单时跳过目录扫描（供调试/验收直接注入）。 */
+    /* 声效清单只认 static/sfx/，目录为空或不存在即为空，不回退 bgm 清单；失败静默为空。
+       provided 可选：外部显式指定清单时跳过扫描（供调试/验收注入）。 */
     async function loadSfxFiles(provided) {
         var files = provided;
         if (!files) {
@@ -1380,8 +1358,7 @@
         state.seq++;
     }
 
-    /* 对话框里的「点击继续 / 自动推进中」提示已按用户要求移除，调用点保留为无害空操作，
-       避免 edit 工作台等处仍通过 ST.setHint 调用时报错。 */
+    /* 保留 ST.setHint 为空操作，供工作台等旧调用点安全调用。 */
     function setHint() {}
     /* 有无播放器还在等首次手势才能出声（浏览器自动播放策略）。
        有语音的那一句会 pending，AUTO 因此停在首句 —— 此时要提示用户点一下，
@@ -1463,8 +1440,7 @@
         }).catch(function () { return 0; });
     }
 
-    /* 按固定速度打字；语音各走各的播放器，不必互相等待。
-       from>0 表示从已打字数续打（编辑切回播放时用），不是从头重来。 */
+    /* 按固定速度打字，语音各用独立播放器。from>0 表示从已打字数续打（编辑切回播放时用）。 */
     function typeText(text, done, from) {
         var el = $('st-text-txt');
         var start = Math.max(0, from || 0);
@@ -1549,8 +1525,7 @@
     }
 
     /* AUTO 开关：改状态 + 记到 localStorage；开着立刻对当前这句续上计时 */
-    /* 新的 AUTO 标签靠 #st-auto.is-on 直接切雪碧图的橙字帧，不再换 img src；
-       这里只管右下角的 »AUTO 提示牌：开则出，关则收。 */
+    /* AUTO 标签用 #st-auto.is-on 切雪碧图橙字帧；此处只管右下角 »AUTO 提示牌的显隐。 */
     function paintAutoBtn() {
         var plate = $('st-autoplate');
         if (plate) plate.classList.toggle('is-on', state.autoOn);
@@ -1640,6 +1615,7 @@
         syncBgm(state.idx);   // 进入该行所属 BGM 区间；同区间跨行不打断
         syncSfx(state.idx);   // 该句起点的声效（区间首句才响一次）
         syncSubwin(state.idx);  // 日历子窗口：按本行 subwin 切日历/有短信/来短信/来电
+        syncPhone(state.idx);   // 手机：只记本行可打开的角色，不自动弹出（由 PHONE 按钮触发）
 
         var line = list[state.idx];
         var role = speakerOf(line);
@@ -1725,11 +1701,8 @@
         multiSel: []   // 框选的多个滑块：{el,from,to,commit,opt}；拖动其中一个时整组一起平移
     };
 
-    /* markStale 是工作台所有数据改动的汇聚点，但过去只标脏+记历史，视图重绘散落在
-       各调用点：BGM 增删、场景背景、台词编辑、背景落段等只调 markStale 的路径改完
-       不会重绘时间轴，要等缩放（wbZoom→wbRenderTimeline）才看到最新状态。
-       这里在 markStale 里挂一个 rAF 防抖的统一刷新：同一帧内的多次改动合并成一次，
-       下一帧重绘时间轴/校验/预览/声效清单，与声效原有的 refreshAfterTimelineEdit 同一逻辑。 */
+    /* markStale 挂 rAF 防抖的统一刷新：同一帧内多次改动合并为一次，
+       下一帧重绘时间轴/校验/预览/声效清单，与 refreshAfterTimelineEdit 同一逻辑。 */
     var wbRefreshRaf = 0;
     function scheduleWorkbenchRefresh() {
         if (wbRefreshRaf) return;
@@ -1836,10 +1809,6 @@
         // 编辑态的试听不能带进剧情：续播时保留 BGM，其余情况清空 key 让起始句重新起播
         if (fromEdit && mode === 'play' && !canResume) stopBgm();
         root.setAttribute('data-mode', mode);
-        var buttons = document.querySelectorAll('.st-modes button');
-        for (var i = 0; i < buttons.length; i++) {
-            buttons[i].classList.toggle('is-active', buttons[i].getAttribute('data-mode') === mode);
-        }
         if (mode === 'edit') {
             stopAllBlinks();          // 编辑态预览别的动作，别让上一句的眨眼继续跑
             if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
@@ -1884,6 +1853,7 @@
         state.pausedPlayback = null;   // 换场：旧的暂停现场作废
         // 日历子窗口以行级 subwin 为准：换场先按第 1 行铺好，播放中再由 renderLine 按句覆盖。
         if (window.Subwin) window.Subwin.set(subwinAt(0));
+        state.phoneRole = phoneAt(0);   // 手机：记下开场可打开的角色，不自动弹出
         state.baseStage = stageOf(scene, cast);
         rebuildStaging(-1);       // 场景默认站位 + 开场显隐
         if (state.mode === 'edit') renderEditor();
@@ -2030,6 +2000,8 @@
         bgmAt: bgmAt,
         subwinAt: subwinAt,
         syncSubwin: syncSubwin,
+        phoneAt: phoneAt,
+        syncPhone: syncPhone,
         bgmKeyOf: bgmKeyOf,
         bgmList: bgmList,
         bgmRange: bgmRange,
@@ -2098,9 +2070,8 @@
     };
 
     /* ================= 启动流程（工作台绑定已移至 edit.js）================= */
-    /* 编辑页（steins_gate/edit/index.html）是独立文档：同样加载模型以便实时预览，
-       但启动后停在编辑态，不播开场动画、不推进剧情。它与剧情页各自一台 wasm device，
-       页面切换时浏览器回收整页内存，编辑期的反复 rebuildStaging 不再污染剧情模式。 */
+    /* 编辑页（steins_gate/edit/index.html）为独立文档：加载模型供实时预览，但停在编辑态，
+       不播开场动画、不推进剧情；与剧情页各用一台 wasm device，互不污染。 */
     var EDIT_PAGE = document.documentElement.getAttribute('data-editor') === '1';
 
     window.startStory = async function () {

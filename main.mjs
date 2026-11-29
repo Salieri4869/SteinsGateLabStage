@@ -51,8 +51,8 @@ const ORDER_FILE = join(ROOT, 'character', 'actions_config', 'order.json');
 const ORDER_REL = 'character/actions_config/order.json';
 const MAX_BODY = 256 * 1024;         // 200 个角色名远用不到这么多，超了按异常请求处理
 
-/* 背景缩略图落盘目录：static/background/.thumbs/<原名去扩展名>.jpg（1280×720）
-   页面用 canvas 生成一次，之后所有预览都读这张小图，不再反复解码 3072×1728 原图。 */
+/* 背景缩略图落盘目录：static/background/.thumbs/<原名去扩展名>.jpg（1280×720）。
+   由页面 canvas 生成一次，供所有预览读取。 */
 const BG_DIR = join(ROOT, 'static', 'background');
 const THUMB_DIR = join(BG_DIR, '.thumbs');
 const THUMB_REL = 'static/background/.thumbs';
@@ -68,7 +68,7 @@ const SCENE_DIR = join(STORY_DIR, 'scenes');
 const CAST_FILE = join(STORY_DIR, 'cast.json');
 const SCENE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} _-]*\.json$/u;
 
-/* 即时语音：导入 / TTS 合成的音频仍落 steins_gate/story/voices/（音频资源属播放层，不随剧本迁移）；
+/* 即时语音：导入 / TTS 合成的音频落在 steins_gate/story/voices/（音频属播放层，不随剧本迁移）；
    TTS 走可选外部引擎（默认关闭）
    /api/voice             GET 列出 / GET?name= 流式播放（Range，供 <audio> 拖动）
    /api/voice POST        octet-stream 导入音频；application/json {text} 文字 → TTS
@@ -302,8 +302,7 @@ function storyTarget(name) {
     return { abs: join(SCENE_DIR, name), rel: 'steins_gate/edit/scenes/' + name, kind: 'scene' };
 }
 
-/* 动作对象只有三个字段：主时间线 + 两个差分槽；写错类型在载入时就该报出来，
-   而不是等播放时 diffTimelineSlot1 = 123 静默失效 */
+/* 动作对象只含三个字段：主时间线与两个差分槽；类型错误在载入时即报错。 */
 function validateActionObj(act, at) {
     for (const k of ['timeline', 'diffSlot1', 'diffSlot2']) {
         if (act[k] !== undefined && typeof act[k] !== 'string') {

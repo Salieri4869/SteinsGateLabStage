@@ -1,19 +1,19 @@
-/* 系统菜单组件（menu.psb.m）。
-   独立文件：不写进 story.js，只暴露 window.SysMenu；点击 SYSTEM 标签开关菜单。
-   图集：11 张 ui/menu_row_XX.webp 竖排 25 帧 + 一张 ui/menu_static.webp（文字/图标 off/on）。
-   逐帧只改 transform（视口 translateX + 精灵条 translateY），不写 background-position；
-   数据内联，不读 JSON，不依赖运行时脚本。 */
+/* 系统菜单组件（menu.psb.m），暴露 window.SysMenu，由 SYSTEM 标签开关。
+   单张 ui/menu_sheet.webp：上部 11 条竖排 25 帧各占一列，
+   下部 26 格静态文字/图标 off/on 排成 13×2，按 11 组/26 项排序。
+   精灵条以固定 background-position 选列，逐帧只改 transform（视口 translateX + 精灵条 translateY）。 */
 (function () {
     'use strict';
 
-    var A = {"stripW":560,"stripH":7000,"frameH":280,"frames":25,"staticW":10920,"staticH":144,"textY":0,"iconY":64,"textW":420,"textH":64,"iconW":80,"iconH":80};
+    var A = {"stripW":560,"stripH":7000,"frameH":280,"frames":25,"cols":11,
+        "sheetW":6160,"sheetH":7288,"staticCols":13,"staticY":7000,"staticW":420,"staticH":144,
+        "textY":0,"iconY":64,"textW":420,"textH":64,"iconW":80,"iconH":80};
     /* 每行：[组 key, 行首 y, 文字项[key, off/on 格号, off 矩形, on 矩形]..., 图标[格号, 矩形]]。
        坐标来自 menu.psb.m.json 的 normal/off/on 关键帧；save/load 各自是独立文字项，与 quick 项共用底座和图标。 */
     var R = [{"k":"backlog","y":84,"t":[["backlog",[0,1],[165,56,244,40],[158,52,317,55]]],"i":[[0,1],[450,8,70,68]]},{"k":"observer","y":168,"t":[["observer",[2,3],[138,45,267,40],[132,41,341,71]]],"i":[[2,3],[451,14,68,68]]},{"k":"qsave","y":262,"t":[["qsave",[4,5],[109,21,225,30],[91,17,264,46]],["save",[6,7],[292,55,138,40],[285,51,188,55]]],"i":[[4,5],[450,8,70,68]]},{"k":"qload","y":319,"t":[["qload",[8,9],[109,53,225,30],[91,49,264,46]],["load",[10,11],[291,87,140,40],[285,83,188,55]]],"i":[[6,7],[450,40,70,68]]},{"k":"tips","y":349,"t":[["tips",[12,13],[186,124,252,40],[183,120,317,55]]],"i":[[8,9],[476,76,70,68]]},{"k":"config","y":410,"t":[["config",[14,15],[241,146,194,40],[234,142,266,55]]],"i":[[10,11],[476,98,70,68]]},{"k":"fullscreen","y":474,"t":[["fullscreen",[16,17],[117,165,350,40],[110,161,390,55]]],"i":[[12,13],[476,117,70,68]]},{"k":"help","y":523,"t":[["help",[18,19],[298,199,140,40],[291,195,209,55]]],"i":[[14,15],[476,151,70,68]]},{"k":"title","y":710,"t":[["title",[20,21],[95,95,372,40],[88,91,412,55]]],"i":[[16,17],[476,48,70,68]]},{"k":"close","y":793,"t":[["close",[22,23],[95,95,324,40],[88,91,385,55]]],"i":[[18,19],[450,48,70,68]]},{"k":"exit","y":916,"t":[["exit",[24,25],[130,55,290,40],[123,51,351,55]]],"i":[[20,21],[450,8,70,68]]}];
 
-    /* 25 帧按原作 30fps 采样，但以 60fps 播放（整体约 0.75s，不再像慢动作）；
-       逐行错开 2 播放帧，横移 -30→0 用 29 帧，擦入 14 帧，白闪到 24 帧。 */
-    var T = { fps: 60, stagger: 2, slide: 29, wipe: 14, flash: 24 };
+    /* 25 帧按原作 30fps 采样，但以 60fps 播放 */
+    var T = { fps: 60, stagger: 2 };
 
     var wrap = null;
     var stage = null;
@@ -22,6 +22,12 @@
     var open = false;
     var raf = 0;
     var seq = 0;
+
+    /* 静态格 slot → 图集里的格坐标：13 列一行，整块贴在动画条下方 staticY。 */
+    function slotPos(slot) {
+        return (-(slot % A.staticCols) * A.staticW) + 'px ' +
+            (-(A.staticY + Math.floor(slot / A.staticCols) * A.staticH)) + 'px';
+    }
 
     /* 菜单是完整 1920×1080 画面，按 contain 等比缩放并贴画面左上角。
        HUD 用 800 基准贴底（对话框专用）会裁掉菜单顶部；居中又会在左边留黑边，故单独适配。 */
@@ -33,10 +39,19 @@
         return s;
     }
 
+    /* 图集预热：常驻合成层让浏览器开局就请求 menu_sheet.webp；这里再显式 decode，
+       把 6160×7288 大图的解码从「首次点击那一帧」挪到加载空闲期，消除首次打开卡顿。 */
+    function preloadAtlas() {
+        var im = new Image();
+        im.src = 'static/ui/menu_sheet.webp';
+        if (im.decode) im.decode().catch(function () {});
+    }
+
     function mount() {
         if (wrap && wrap.isConnected) return true;
         wrap = document.getElementById('st-sysmenu');
         if (!wrap) return false;
+        preloadAtlas();
         wrap.setAttribute('data-menu-version', '20261127-strip-v4-left');
         wrap.innerHTML = '<div class="mn-scrim" aria-hidden="true"></div><div class="mn-stage"></div>';
         stage = wrap.querySelector('.mn-stage');
@@ -54,8 +69,9 @@
             viewport.className = 'mn-viewport';
             var strip = document.createElement('div');
             strip.className = 'mn-strip';
-            strip.style.backgroundImage = 'url(ui/menu_row_' + (i < 10 ? '0' : '') + i + '.webp)';
-            strip.style.backgroundSize = A.stripW + 'px ' + A.stripH + 'px';
+            strip.style.backgroundImage = 'url(static/ui/menu_sheet.webp)';
+            strip.style.backgroundSize = A.sheetW + 'px ' + A.sheetH + 'px';
+            strip.style.backgroundPosition = (-(i * A.stripW)) + 'px 0px';
             strip.style.transform = 'translateY(' + (-(A.frames - 1) * A.frameH) + 'px)';
             viewport.appendChild(strip);
             row.appendChild(viewport);
@@ -74,7 +90,7 @@
                 on.style.top = t[3][1] + 'px';
                 on.style.width = t[3][2] + 'px';
                 on.style.height = t[3][3] + 'px';
-                on.style.backgroundPosition = (-t[1][1] * A.textW) + 'px ' + (-A.textY) + 'px';
+                on.style.backgroundPosition = slotPos(t[1][1]);
                 box.appendChild(on);
                 row.appendChild(box);
 
@@ -130,11 +146,13 @@
         raf = 0;
     }
 
-    /* 展开按 show 关键帧正放；收起反向播放同一批帧（hide 与之对称）。 */
+    /* 展开按 show 关键帧正放；收起反向播放同一批帧（hide 与之对称）。
+       帧进度与横移共用 span，到 span 时同时到达终态——没有「帧停了还在空转」的尾帧。 */
     function animate(showing) {
         stop();
         var id = ++seq;
         var start = null;
+        var span = A.frames - 1;
         function tick(now) {
             if (id !== seq) return;
             if (start === null) start = now;
@@ -142,24 +160,16 @@
             var done = true;
             for (var i = 0; i < rows.length; i++) {
                 var local = f - i * T.stagger;
+                if (local > span) local = span;
                 if (local < 0) local = 0;
-                var frame, dx;
-                if (showing) {
-                    frame = Math.min(A.frames - 1, Math.floor(local));
-                    dx = -30 * Math.max(0, 1 - local / T.slide);
-                } else {
-                    frame = Math.max(0, (A.frames - 1) - Math.floor(local));
-                    dx = -30 * Math.min(1, local / T.slide);
-                }
+                var frame = showing ? Math.floor(local) : span - Math.floor(local);
+                var dx = -30 * (showing ? 1 - local / span : local / span);
                 draw(i, frame, dx);
-                if (local < T.slide || local < T.flash) done = false;
+                if (local < span) done = false;
             }
-            if (!done) raf = requestAnimationFrame(tick);
-            else {
-                raf = 0;
-                for (var j = 0; j < rows.length; j++) draw(j, showing ? A.frames - 1 : 0, 0);
-                if (!showing) finishClose();
-            }
+            if (!done) { raf = requestAnimationFrame(tick); return; }
+            raf = 0;
+            if (!showing) finishClose();
         }
         raf = requestAnimationFrame(tick);
     }

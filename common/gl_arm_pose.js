@@ -78,9 +78,7 @@
         return parts.join('|');
     }
 
-    /** 主姿势选择器当前选中的选项名。
-        面板按钮的 dataset.pose 就是选项名，两者保持一致才能正确高亮；
-        不再反查 crossed / hanging 这类自造别名。 */
+    /** 主姿势选择器当前选中的选项名，与面板按钮的 dataset.pose 一致，用于高亮。 */
     function currentPoseName() {
         if (!cfg || !selectors.length) return null;
         var sel = cfg.primarySelector || selectors[0].label;

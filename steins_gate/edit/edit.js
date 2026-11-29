@@ -32,10 +32,8 @@
     var DEFAULT_VAR_DURATION = ST.DEFAULT_VAR_DURATION;
     var SFX_MIME = ST.SFX_MIME;
     var VOICE_MIME = ST.VOICE_MIME;
-    var isVoiceDrag = ST.isVoiceDrag;
     var playVoiceFile = ST.playVoiceFile;
     var addBgmAt = ST.addBgmAt;
-    var apiUrl = ST.apiUrl;
     var applyLineStage = ST.applyLineStage;
     var armAuto = ST.armAuto;
     var audioFor = ST.audioFor;
@@ -50,7 +48,6 @@
     var bgmRange = ST.bgmRange;
     var switchBgm = ST.switchBgm;
     var syncSfx = ST.syncSfx;
-    var playSfxOnce = ST.playSfxOnce;
     var castName = ST.castName;
     var castRoles = ST.castRoles;
     var clearBgmSel = ST.clearBgmSel;
@@ -60,7 +57,6 @@
     var cueRoles = ST.cueRoles;
     var currentLine = ST.currentLine;
     var delBgm = ST.delBgm;
-    var displayNameAt = ST.displayNameAt;
     var fadeMsOf = ST.fadeMsOf;
     var filterBgGallery = ST.filterBgGallery;
     var filterBgmPicker = ST.filterBgmPicker;
@@ -72,10 +68,8 @@
     var lines = ST.lines;
     var loadSfxFiles = ST.loadSfxFiles;
     var loadVoicesRaw = ST.loadVoices;
-    /* story.js 的 loadVoices 载入后只调 renderProps（那是播放核心的职责边界），
-       但语音库 picker 归工作台的 sfx 刷新域：这里包一层，载入完成后补一次 sfx 刷新，
-       卡片才会马上出现，不必等切换角色才触发 wbRenderVoicePicker。
-       只在真的新载入目录时刷新，避免与 picker 末尾的兜底调用互相递归。 */
+    /* 包装 story.js 的 loadVoices：载入后补一次 sfx 刷新，让语音卡片立即出现。
+       仅在载入新目录时刷新，避免与 picker 的兜底调用互相递归。 */
     function loadVoices(role) {
         var item = state.cast && state.cast[role];
         var dir = item && item.voiceDir;
@@ -97,11 +91,9 @@
     var rebuildStaging = ST.rebuildStaging;
     var renderBgmDetail = ST.renderBgmDetail;
     var renderBgmTrack = ST.renderBgmTrack;
-    var renderLine = ST.renderLine;
     var resetStage = ST.resetStage;
     var restart = ST.restart;
     var resumeBgmOnGesture = ST.resumeBgmOnGesture;
-    var root = ST.root;
     var rowAtY = ST.rowAtY;
     var selectBgm = ST.selectBgm;
     var setAuto = ST.setAuto;
@@ -110,7 +102,6 @@
     var setHint = ST.setHint;
     var setProgress = ST.setProgress;
     var setSceneBackground = ST.setSceneBackground;
-    var skipTyping = ST.skipTyping;
     var speakerOf = ST.speakerOf;
     var stageOf = ST.stageOf;
     var state = ST.state;
@@ -912,7 +903,10 @@
             shellDrawer({ key: 'voice', group: 'insp', head: subs[0], nodes: collectAfter(subs[0], 'st-sub') });
             shellDrawer({ key: 'stage', group: 'insp', head: subs[1], nodes: collectAfter(subs[1], 'st-sub') });
         }
-        // 日历抽屉注册在最后：台词 / 角色语音库 / 登台角色 / 日历。
+        // 抽屉注册顺序：台词 / 角色语音库 / 登台角色 / 手机 / 日历（日历保持末位）。
+        var phone = propsSec.querySelector('.st-phone-props');
+        if (phone) wrapDrawer({ key: 'phone', group: 'insp', el: phone,
+            head: phone.querySelector('.wb-linebar-head') });
         var cal = propsSec.querySelector('.st-subwin-props');
         if (cal) wrapDrawer({ key: 'calendar', group: 'insp', el: cal,
             head: cal.querySelector('.wb-linebar-head') });
@@ -1588,9 +1582,8 @@
             }
             if (opt.onClick !== false) opt.onClick = opt.onClick || function (e) {
                 if (seg) wbSelectSeg(seg); else wbClearSegSel();   // 点台词格＝取消段选中
-                /* 播放起点＝被点的那一格，不是块的头。跨多格的段（立绘/BGM/背景）
-                   是一个 DOM 块，点第 2 格就要从第 2 句播放，而不是跳回段首。
-                   用 clientX 相对块左缘、按 tick 反算格号，再钳制回 [from,to]。 */
+                /* 播放起点取被点中的那一格：跨多格的段是一个 DOM 块，按 clientX 相对块左缘
+                   反算格号并钳制回 [from,to]，点击第 N 格即从第 N 句播放。 */
                 var hit = from;
                 if (e && typeof e.clientX === 'number') {
                     var rect = c.getBoundingClientRect();
@@ -1689,10 +1682,8 @@
         /* 立绘轨分段键 = 在台阵容 + 本句动作签名。
            在台阵容沿用 resetStage 语义（写过 enter 的角色开场先隐藏，到 enter 那句才上，
            之后一直在台直到 exit），保证「登场句 + 后面静态延续」合并成一格。
-           动作签名取 cues.action / move；没写动作的句子继承上一句的动作签名（状态延续），
-           于是第 1 句 enter、第 2 句无动作仍合并，但第 3 句「吃惊」→第 4 句「困扰」
-           这种真正的动作变化会断成两格——这是按纯阵容分段漏掉的信息。
-           空阵容（无人在台）不画格。 */
+           每句按自身显式动作（行级 action / cues.action / move）独立成段，动作变化即断格；
+           连续无动作的句子签名相同，由 runsOf 合并。空阵容（无人在台）不画格。 */
         function wbStageKeys() {
             var roles = stageOf(state.scene, state.cast).map(function (s) { return s.role; });
             return window.TimelineCore.stageKeysOf(lines(), roles);
@@ -1798,10 +1789,9 @@
         }
         markStale(); refreshAfterTimelineEdit();
     }
-    /* 时间轴段「挤开」写回：拖手柄改长度时，把被侵占方向的相邻行整体平移让位，
-       相邻段保持自己的长度、首尾相接、不重叠，而不是被吃掉变短。
-       时间轴横轴＝台词行，行数固定，所以被挤出末尾的内容会丢弃（可撤销恢复）。
-       getVal/setVal 抽象单个句子的读写：背景/语音是单字段，立绘是一组动作字段。 */
+    /* 时间轴段「挤开」写回：拖手柄改长度时，相邻段整体平移让位，长度不变、首尾相接。
+       行数固定，挤出末尾的内容丢弃（可撤销恢复）。
+       getVal/setVal 抽象单句读写：背景/语音为单字段，立绘为一组动作字段。 */
     function wbRippleRun(oldF, oldT, f, t, getVal, setVal) {
         var n = lines().length, i;
         var snap = [];
@@ -1820,20 +1810,6 @@
         for (i = 1; i <= n; i++) snap.push(getVal(i));
         var out = window.TimelineCore.swap(snap, oldF, oldT, f, t, bounds);
         for (i = 0; i < n; i++) setVal(i + 1, out[i]);
-        markStale(); refreshAfterTimelineEdit();
-    }
-    /* 句数固定：拉长越界的内容丢弃，不再自动补行。保留此入口仅为兼容调用点。 */
-    function wbEnsureLines() { return lines().length; }
-    /* 拖手柄改长度的通用写回：
-       右拉＝后续内容整体右推、末尾不够自动增句；左收＝让出的句子留空、别的块不补位。
-       块本身精确覆盖 [f,t]，来回拖不会累积变长。 */
-    function wbStretchRun(oldF, oldT, f, t, getVal, setVal) {
-        var n = lines().length, i;
-        var snap = [];
-        for (i = 1; i <= n; i++) snap.push(getVal(i));
-        var out = window.TimelineCore.stretch(snap, oldF, oldT, f, t);
-        wbEnsureLines(out.length);
-        for (i = 0; i < out.length; i++) setVal(i + 1, out[i]);
         markStale(); refreshAfterTimelineEdit();
     }
     /* 改长度（ripple）：拖一块的边界，邻块保持原长度整体被推走（伸长）
@@ -1978,10 +1954,9 @@
         msg(mode === 'move' ? '立绘段已与目标段交换位置'
             : '立绘段 ' + f + '–' + t + '（伸长推着邻块走、缩短则留空）');
     }
-    /* BGM 段位置/长度写回：与声效完全同一套段数组逻辑。
-       BGM [{file,range,fade}] 与声效 [{file,at,to}] 都是「区间存在段项上」的数组，
-       不再绕 owner 逐句展开（旧做法里空档 null 会被值相等扩展成一整段，
-       往右/左拖就一路填满到末尾）。move 用 swapSegments，resize 用 stretchSegments。 */
+    /* BGM 段位置/长度写回，与声效共用段数组逻辑：BGM [{file,range,fade}] 与
+       声效 [{file,at,to}] 均为区间存在段项上的数组。move 用 swapSegments，
+       resize 用 stretchSegments。 */
     function wbRippleBgm(bi, oldF, oldT, f, t, mode) {
         var TC = window.TimelineCore;
         var list = bgmList(), moving = list[bi];
@@ -2030,7 +2005,7 @@
         msg('已删除时间轴段');
         return true;
     }
-    /* 清掉 [f..t] 行的某个字段（delete 而非置空，避免留空串污染数据） */
+    /* 清空 [f..t] 行的某个字段：用 delete，避免空串污染数据。 */
     function wbClearRunField(field, f, t) {
         var ls = lines();
         for (var i = f - 1; i <= t - 1 && i < ls.length; i++) if (ls[i]) delete ls[i][field];
@@ -2422,7 +2397,6 @@
        带域参数＝只重绘受影响的模块，避免时间轴拖手柄这类高频操作重画整个工作台。
        域：scenes（场景下拉）/ timeline（时间轴）/ issues（校验）/ sfx（声效清单）
            / preview（实时预览字幕与站位）/ bgthumbs（剧本行背景缩略图）/ zoom（预览缩放）。 */
-    var REFRESH_ALL = ['scenes', 'timeline', 'issues', 'sfx', 'preview', 'bgthumbs', 'zoom'];
     /* 剧本行背景缩略图的轻量刷新：只改缩略图本身，不重建列表 DOM，
        这样打字/拖动时不会丢光标。场景背景或行背景一改动就会走到这里。 */
     function wbRefreshLineBgThumbs() {
@@ -2801,8 +2775,7 @@
         });
     }
 
-    /* 第 2 栏：当前角色的动作宏。名字旁边直接给出主时间线，
-       不必逐个点开才知道「这个名字到底播什么」。 */
+    /* 第 2 栏：当前角色的动作宏，名字旁直接显示主时间线。 */
     function renderCastActList() {
         var box = $('st-cast-act-list');
         if (!box) return;
@@ -2921,8 +2894,8 @@
         wrap.appendChild(edHint('角色是剧本引用的内部 id；模型、语音目录、动作宏都绑在它下面。换造型只改「模型」即可，不用动剧本。'));
     }
 
-    /* 动作宏属性：timeline / diffSlot1 / diffSlot2 / duration / variables[]
-       就地展开在所选那一行下面，所以不再需要面包屑。 */
+    /* 动作宏属性：timeline / diffSlot1 / diffSlot2 / duration / variables[]，
+       就地展开在所选行下方。 */
     function renderCastActFields(wrap, role, actName) {
         var a = (((state.cast[role] || {}).actions || {})[actName]) || {};
 
@@ -3039,8 +3012,7 @@
     }
 
     /* 选中「自定义…」时把 select 原地换成输入框：Enter / 失焦写回，Esc 还原。
-       自定义名作为 option 直接并入下拉，所以每行只有 v.name 一个真值，
-       没有 hidden 状态、没有第二个 dataset.k、也不需要 ▾ 按钮。 */
+       自定义名并入下拉 option，每行仅 v.name 一个真值。 */
     function beginVarNameEdit(row, v) {
         var cell = row.querySelector('.v-name-cell');
         if (!cell) return;
@@ -3211,6 +3183,9 @@
         swVal('sw-week', sw.week == null ? '' : sw.week);
         swVal('sw-notify', sw.notify || 'none');
         ST.setSubwin(sw);
+        var phone = ST.phoneAt(state.sel);
+        setVal($('phone-role'), phone || 'none');
+        state.phoneRole = phone;   // 只记本行可打开的手机，不自动弹出（由 PHONE 按钮触发）
         syncBgCurrent();
 
         var line = lines()[state.sel];
@@ -3222,10 +3197,8 @@
             renderRoster();
             return;
         }
-        /* 说话者可留空＝旁白：此时名牌不显示。
-           current 必须用剧本里的原始 line.role（而不是 speakerOf 的回退值），
-           否则空说话者会被画成第一个角色，用户没法在下拉里选「无」。
-           fillSelect 的第 4 参非空才会生成空值选项。 */
+        /* 说话者可留空＝旁白，此时名牌不显示。current 取原始 line.role（非 speakerOf 回退值），
+           以便下拉能选「无」；fillSelect 第 4 参非空才生成空值选项。 */
         fillSelect($('st-role'), castKeys(),
             line.role || '', '旁白', roleLabel);
         setVal($('st-line-text'), line.text || '');
@@ -3261,6 +3234,22 @@
         if (btn) {
             btn.disabled = noName;
             btn.title = '填入角色本名「' + castName(role) + '」（用来揭示真名）';
+        }
+    }
+
+    /* PHONE 按钮：切换当前行「可打开的手机」。展开/收起动画交给 CellPhone，
+       按钮只维护激活态。没有可打开角色时给一次橙字反馈、不动手机。 */
+    function togglePhone(btn) {
+        // 展开/收起动画播放中：按钮显示红斜线、点击无效，不打断也不重播
+        if (window.CellPhone.isBusy()) return;
+        var cur = window.CellPhone.current();
+        var on = !!cur;
+        var next = on ? '' : (state.phoneRole || '');
+        if (on || (next && next !== 'none')) {
+            window.CellPhone.set(on ? 'none' : next);
+            on = !on;
+            btn.classList.toggle('is-on', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         }
     }
 
@@ -3317,8 +3306,7 @@
         renderEditor();
     }
 
-    /* 台词拖动＝与其它轨一致的「整段交换」：两行台词整块互换位置（长度都是 1 格），
-       不再是 splice 插入导致中间行顺移。行数不变、无块被切分，和 Vegas 里交换片段一个语义。 */
+    /* 台词拖动与其它轨一致为「整段交换」：两行整块互换，长度均为 1 格，行数不变、无切分。 */
     function dropLine(from, to) {
         var list = lines();
         if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return;
@@ -3343,12 +3331,6 @@
 
     /* 每次进入剧情模式、以及换剧本之后，都重播一遍对话框开场（窗口擦入 + 装饰线 + 名牌），
        否则 HUD 会以「已铺开」的终态直接出现。open() 从第 0 帧起跑，AUTO 提示牌的滑入一并重来。 */
-    /* 开场动画（intro）串行令牌：进入剧情模式、切剧本、编辑→播放都可能起一次 intro，
-       每次带一个 2 秒兜底 timer。若在前一次 intro 还没结束时又起新的（典型：进故事模式
-       后马上切剧本），两个 timer 会各自触发一次 restart → 首句文字和语音播两遍。
-       它们各自的 introDone 只是局部变量，管不住对方。这里用模块级 seq：起 intro 时领取
-       一个序号，回调时只有仍是最新的那次才放行，过期的作废。 */
-    var introSeq = 0;
     function pauseForEdit() {
         var line = currentLine();
         var shown = $('st-text-txt') ? ($('st-text-txt').textContent || '').length : 0;
@@ -3685,7 +3667,7 @@
         // 语音卡片：拖到时间轴语音轨落段（携带角色，落段时决定写 voice 还是 cues.voice）
         var voicePicker = $('st-voice-picker');
         if (voicePicker) voicePicker.addEventListener('dragstart', function (evt) {
-            var item = evt.target.closest && evt.target.closest('.st-sfx-file-card');
+            var item = evt.target.closest && evt.target.closest('.st-voice-file-card');
             if (!item) return;
             evt.dataTransfer.effectAllowed = 'copy';
             evt.dataTransfer.setData(VOICE_MIME, item.dataset.file);
@@ -3845,6 +3827,14 @@
                 markStale();
             });
         });
+        var phoneRoleSel = $('phone-role');
+        if (phoneRoleSel) phoneRoleSel.addEventListener('input', function () {
+            var line = lines()[state.sel];
+            if (this.value) line.phone = this.value;
+            else delete line.phone;
+            state.phoneRole = ST.phoneAt(state.sel);   // 只更新可打开的手机，不自动弹出
+            markStale();
+        });
         $('st-bg-search').addEventListener('input', filterBgGallery);
         $('st-bg-search').addEventListener('keydown', function (evt) {
             if (evt.key !== 'Enter') return;
@@ -3943,9 +3933,8 @@
             renderNameField(line);
             renderList();
         });
-        /* 角色卡里的「本行」是动态生成的，用容器上的事件委托。
-           data-key=action/timeline/diff1/diff2 是下拉，macro 是输入；
-           语音已移到右栏「角色语音库」与语音轨，卡内不再有 voice 控件。 */
+        /* 角色卡内的「本行」动态生成，用容器事件委托：data-key=action/timeline/diff1/diff2
+           为下拉，macro 为输入；语音控件在右栏语音库与语音轨。 */
         $('st-stage-list').addEventListener('change', function (evt) {
             var el = evt.target;
             var card = el.closest && el.closest('.st-stage-row');
@@ -4209,7 +4198,7 @@
         }
     }
 
-    /* 即时生效、不需要重绘的文本字段 */
+    /* 即时生效、无需重绘的文本字段。 */
     function onCastFieldInput(evt) {
         var el = evt.target;
         var key = el.dataset.key;
@@ -4458,8 +4447,6 @@
     /* head 里的脚本执行时控件还没解析，一律用事件委托 */
     document.addEventListener('click', function (evt) {
         var target = evt.target;
-        var modeBtn = target.closest && target.closest('.st-modes button');
-        if (modeBtn) { setMode(modeBtn.getAttribute('data-mode')); return; }
         if (target.closest && target.closest('#st-save')) { saveCurrent(); return; }
         // AUTO 是开关，不算「点了一下画面」
         if (target.closest && target.closest('#st-auto')) {
@@ -4467,7 +4454,7 @@
             setAuto(!state.autoOn);
             return;
         }
-        // SYSTEM / SKIP / PHONE 暂未接功能：先做成可点——给一帧原作橙字反馈，
+        // SYSTEM / SKIP 暂未接功能：做成可点——给一帧原作橙字反馈，
         // 同样不当成「点了一下画面」去推进剧本。
         var pcbtTag = target.closest && target.closest('#st-pcbt .pcbt');
         if (pcbtTag) {
@@ -4478,6 +4465,10 @@
                 pcbtTag.classList.remove('is-pressed');
                 pcbtTag.__pressTimer = null;
             }, 280);
+            // PHONE：按本行配置切换手机。已展开→收起；未展开→按 state.phoneRole 展开（带动画）。
+            if (pcbtTag.dataset.key === 'phone' && window.CellPhone) {
+                togglePhone(pcbtTag);
+            }
             return;
         }
         // 即时台词面板内的点击交给面板自己处理，不推进剧本

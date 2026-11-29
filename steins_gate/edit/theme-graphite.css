@@ -33,7 +33,7 @@ html[data-theme="graphite"] {
     --text-2: #c4ced6;
     --text-3: #9aa7b0;
     --text-4: #74828c;
-    /* 表面：冷中性科技灰，蓝灰倾向而非青绿也非暖黄 */
+    /* 表面：冷中性科技灰（蓝灰倾向）。 */
     --surface-0: #0c1013;
     --surface-1: #161d22;
     --surface-2: #0e1317;

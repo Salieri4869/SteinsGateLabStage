@@ -554,8 +554,8 @@
         });
     }
 
-    /* 服务器不给目录索引时的兜底：用上次扫描写下的 file → path 索引重建分组。
-       首次访问且索引也读不到时是空树，控制条仍在，只是暂时没有角色 tab。 */
+    /* 服务器无目录索引时，用上次扫描写下的 file → path 索引重建分组；
+       索引也读不到则为空树，控制条仍在但无角色 tab。 */
     function builtinTree() {
         var index = {};
         try { index = JSON.parse(localStorage.getItem(MODEL_INDEX_KEY)) || {}; }
@@ -659,10 +659,8 @@
         try { localStorage.setItem(MODEL_UNREAD_KEY, JSON.stringify(o)); } catch (_) {}
     }
 
-    /* 纯文件名 → 真实路径。main.js 在页面最早期（tab 还没扫描）就要决定
-       加载哪个模型，没法回头问这里，所以每次扫描后落一份索引；下次再用
-       旧版「只存纯文件名」的 localStorage 或收藏链接，就能直接对上真实文件夹，
-       不必再维护「角色名 → 文件夹」的硬编码表，新增角色文件夹不用改代码。 */
+    /* 纯文件名 → 真实路径。main.js 在扫描前就要决定加载哪个模型，故每次扫描后落一份索引；
+       旧版只存纯文件名的 localStorage 或收藏链接借此对上真实文件夹，无需维护角色名→文件夹硬编码表。 */
     function writeModelIndex(list) {
         var map = {};
         list.forEach(function (g) {
@@ -671,12 +669,8 @@
         try { localStorage.setItem(MODEL_INDEX_KEY, JSON.stringify(map)); } catch (_) {}
     }
 
-    /* NEW 只表示「相对上次扫描新出现、且还没打开看过」：
-       - 第一次访问只建立基线，不把仓库里已有的模型误标成新加入；
-       - 新出现的路径进未读表，打开该角色面板即标记已读并持久化；
-       - 收起面板时角标当场撤掉，之后刷新 / 重扫都不会再冒出来。
-       角标一律由造型的未读状态聚合，不再用「角色名在不在内置清单」硬编码，
-       否则不在清单里的角色（例如 阿万音鈴羽）会永远挂着 NEW。 */
+    /* NEW 表示相对上次扫描新出现且未打开看过：首次访问只建基线；新路径进未读表，
+       打开该角色面板即标记已读并持久化，收起面板时角标撤销。角标由造型未读状态聚合。 */
     function applyUnread(list, unread) {
         list.forEach(function (g) {
             var any = false;
@@ -1579,9 +1573,8 @@
         }
     }
 
-    /* 卡片图：有磁盘缩略图就直读（~226KB，解码 2ms），没有才拉原图，
-       拉到之后顺手从**这张已解码的图**生成 720p 落盘——不再二次下载/解码。
-       原图错峰加载：同时最多 2 张。 */
+    /* 卡片图优先读磁盘缩略图（~226KB，解码 2ms）；无缩略图才拉原图，
+       并从这张已解码的图生成 720p 落盘。原图错峰加载，同时最多 2 张。 */
     function attachThumb(img, it) {
         var s = stemOf(it.file);
         var url = it.blob || thumbUrlOf(it.file);
@@ -1745,13 +1738,10 @@
         });
     }
 
-    /* 鼠标滚轮横向浏览角色 tab。
-       #sg-models 只有横向可滚，竖向滚轮默认会去滚页面；这里把 deltaY 映射成
-       scrollLeft，鼠标停在顶部控制条任意位置都能左右翻模型。
-         · 触控板横向手势（|deltaX| > |deltaY|）交给浏览器原生，不叠加；
-         · 滚到两端就放行，不锁住页面滚动；
-         · Ctrl / Cmd + 滚轮是浏览器缩放，绝不拦截；
-         · 监听挂在 #sg-bar 而不是 #sg-models，renderModelTabs() 重建子节点不会丢。 */
+    /* 鼠标滚轮横向浏览角色 tab：#sg-models 仅横向可滚，这里把 deltaY 映射为 scrollLeft。
+       · 触控板横向手势（|deltaX| > |deltaY|）交给浏览器原生；
+       · 滚到两端放行，不锁页面滚动；Ctrl / Cmd + 滚轮为浏览器缩放，不拦截；
+       · 监听挂在 #sg-bar，renderModelTabs() 重建子节点不失效。 */
     function onModelWheel(e) {
         if (!modelsEl || !pinned || e.ctrlKey || e.metaKey) return;
         var max = modelsEl.scrollWidth - modelsEl.clientWidth;

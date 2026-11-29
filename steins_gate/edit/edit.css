@@ -9,9 +9,8 @@
    加载顺序：story.css → edit.css（同名选择器后者覆盖）。
    ============================================================ */
 
-/* ---- 从 story.css 迁来的编辑页专属覆盖 ----
-   原来是 story.css 里的 html[data-editor="1"] ... 规则。edit.css 只在编辑页加载，
-   不需要属性前缀，story 页不再承载这些覆盖（消除两页样式耦合）。 */
+/* ---- 编辑页专属覆盖 ----
+   edit.css 仅在编辑页加载，无需 html[data-editor] 前缀。 */
 #st-bar { display: none !important; }
 #st-editor { top: 0; }
 #st-full-exit { display: none !important; }
@@ -35,7 +34,7 @@
     box-shadow: none; overflow: hidden;
 }
 
-/* 右栏与左栏一样是贴边平面：只有抽屉头一条实线，不再叠卡片外框和圆角。 */
+/* 右栏与左栏同为贴边平面：仅抽屉头一条实线，无卡片外框与圆角。 */
 .st-col--props {
     padding: 10px 8px; background: var(--surface-1);
     border: 0; border-left: 1px solid var(--hairline);
@@ -57,7 +56,7 @@
 #st-props > .st-sec > .wb-drawer--insp > .wb-drawer-body { padding: 8px 6px 10px; }
 #st-props > .st-sec > .wb-drawer--insp .st-sub { border-top: 0; margin-top: 0; }
 
-/* 台词模块：用自适应网格替代两列硬编码，窄栏堆叠、宽栏铺开，控件不再被挤掉。 */
+/* 台词模块采用自适应网格：窄栏堆叠、宽栏铺开。 */
 .wb-linebar {
     width: 100%; min-width: 0; max-width: none;
     margin: 0; padding: 0;
@@ -142,7 +141,7 @@
 .wb-nav-scroll .st-sfx-field > span.wb-nav-group-title {
     display: flex; align-items: center; gap: 6px;
 }
-/* 抽屉头已画出分隔线，字段容器不再重复画上边框与空档 */
+/* 抽屉头已画分隔线，字段容器不重复画上边框。 */
 .wb-nav-scroll .st-bgm-field,
 .wb-nav-scroll .st-sfx-field { margin-top: 0; padding-top: 0; border-top: 0; }
 
@@ -155,7 +154,7 @@
     border-radius: var(--radius);
 }
 #st-props > .st-sec > .wb-drawer--insp > .wb-drawer-head { border-bottom: 0; }
-/* 台词卡：四行字段标签左、值右，卡片内不再叠第二层框。 */
+/* 台词卡：四行字段标签左、值右，卡片内不叠第二层框。 */
 #wb-linebar .wb-form-grid { display: flex; flex-direction: column; gap: 7px; }
 #wb-linebar .wb-form-grid > .st-field { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 #wb-linebar .wb-form-grid > .st-field > span:first-child {
@@ -175,8 +174,8 @@
     position: relative;
 }
 
-/* 抽屉头统一骨架：把手 / 标题 / 折叠按钮的间距与对齐完全一致。
-   底边＝模块之间的分隔，用实线；模块内部不再另画虚线，避免虚实混用。 */
+/* 抽屉头统一骨架：把手 / 标题 / 折叠按钮间距与对齐一致。
+   底边为模块分隔实线，模块内部不另画虚线。 */
 .wb-drawer-head {
     display: flex; align-items: flex-start; gap: var(--outline-gap);
     min-height: 32px; margin: 0; padding: 7px 6px;
@@ -239,12 +238,16 @@
     font-size: var(--outline-1-fs); font-weight: var(--outline-1-fw);
     color: var(--outline-1-fg); letter-spacing: inherit;
 }
+/* 抽屉标题里的图标：台词/日历/手机同款，与语音库/登台角色 h4 图标一致 */
+.wb-drawer--insp > .wb-drawer-head .wb-linebar-title .wb-voice-ico {
+    flex: none; vertical-align: -2px; margin-right: 4px; color: var(--accent);
+}
 
 /* 搜索框字号小于抽屉标题：标题 13px，搜索框 11px */
 #st-props .st-bg-search-row input,
 .wb-nav-scroll .st-bg-search-row input { font-size: var(--fs-xs); }
 
-/* 滚动条常驻占位：展开/折叠时内容高度变化但轨道宽度不变，头部宽度不再跳动 */
+/* 滚动条常驻占位：展开/折叠时内容高度变化而轨道宽度不变，头部宽度稳定。 */
 #st-props { scrollbar-gutter: stable; }
 
 /* ---- 资源选择器：背景 / BGM / 声效 / 语音四类 picker 共用一套网格与配色 ----
@@ -345,7 +348,6 @@
 #wb-toolbar .wb-play,
 #wb-toolbar .wb-full,
 #wb-toolbar #st-save { font-size: var(--fs-sm); }
-#wb-toolbar .wb-search input { border-radius: var(--radius); }
 #wb-toolbar #st-add-line,
 #wb-toolbar .wb-play,
 #wb-toolbar .wb-full {

@@ -21,7 +21,7 @@
 #st-subwin .sw-part {
     position: absolute;
     display: block;
-    background-image: url(ui/subwindow.webp);
+    background-image: url(../ui/subwindow.webp);
     background-repeat: no-repeat;
     background-color: transparent;
 }

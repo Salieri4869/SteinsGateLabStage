@@ -30,7 +30,7 @@ const DEFAULT_HOLD_MS = 1000;
 // 模型由页面顶部的「角色 → 造型」tab 决定：优先 URL ?model=<角色/文件名>，
 // 其次本地记忆（上次点过哪个造型），都没有时取 character/data/ 扫描结果里的**第一个可用模型**
 // （顺序与 tab 完全一致），代码里不再硬编码任何模型路径。
-// 只接受「角色名/文件名」或纯文件名（旧链接兼容）；character/data/ 里的 .zip 与裸 .psb 都认，
+// 只接受「角色名/文件名」或纯文件名；character/data/ 里的 .zip 与裸 .psb 都认，
 // 杜绝路径穿越。
 const MODEL_INDEX_KEY = 'sg-model-index-v1';
 

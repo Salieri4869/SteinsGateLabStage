@@ -47,8 +47,7 @@
         return insertRun(seq, val, f, t, n);
     }
 
-    /* BGM 变体：owner 数组里每个值是段下标（唯一标识一段），段中间可能夹 null 空档。
-       原 wbRippleBgm 是「摘除所有等于段首值的句子」而非按区间摘除，这里忠实还原。 */
+    /* BGM 变体：owner 每项为段下标，段中间可夹 null 空档；按值摘除所有等于段首值的句子。 */
     function rippleByValue(values, oldF, oldT, f, t) {
         var n = values.length;
         var val = values[oldF - 1];
@@ -254,13 +253,10 @@
         return out;
     }
 
-    /* 【历史算法，已不再被编辑态调用，保留仅供旧脚本/回退参考】
-       立绘/背景/语音轨「伸长让位 · 缩短留空」：拖的是一块与紧邻块之间的分界线。
-       keys[i-1] = 第 i 句的段标识（同字符串＝同一段）；oldF/oldT = 被拖段原范围；
-       f/t = 目标新范围；edge='l'|'r' 指拖的是左边缘还是右边缘。
-       · 目标段伸长 → 只有紧邻块缩短让位（最小 1 格），更远的块完全不动；
-       · 目标段缩短 → 让出的句子留空，紧邻块保持原位、不伸长补上。
-       目标段最终精确覆盖 [result.f, result.t]；返回 { keys, f, t }；不修改入参。 */
+    /* 逐行段算法（保留供兼容）：立绘/背景/语音轨「伸长让位 · 缩短留空」，拖的是与紧邻块的分界线。
+       keys[i-1] = 第 i 句段标识（同串＝同段）；oldF/oldT 原范围；f/t 目标范围；
+       edge='l'|'r' 指拖左/右边缘。伸长仅紧邻块缩短让位（最小 1 格），缩短则留空、紧邻块不动。
+       返回 { keys, f, t }，不修改入参。 */
     function neighborStretch(keys, oldF, oldT, f, t, edge) {
         var n = keys.length, out = keys.slice(), i;
         var aKey = keys[oldF - 1];
@@ -338,13 +334,10 @@
         return out;
     }
 
-    /* 立绘分段键 = 在台阵容 + 本句动作签名。
-       stageRoles: 场景声明的登场角色 role 列表（顺序无关）。
-       有过 enter 的角色开场先隐藏，到 enter 那句才上；之后一直在台直到 exit。
-       动作签名取「说话者行级 action」+ cues.action + move。
-       不再做状态延续继承：每句按自己显式写的动作独立成段，段长由人工拖手柄决定
-       （台词 1「平常」、台词 2「微笑」必须是两段，不能被继承合并）。
-       连续几句都没写动作时签名相同，runsOf 自然合并成一段。空阵容返回空 key。 */
+    /* 立绘分段键 = 在台阵容 + 本句动作签名。stageRoles 为场景声明的登场角色列表（顺序无关）；
+       enter 过的角色开场隐藏、到 enter 句上场，直到 exit。动作签名取说话者行级 action +
+       cues.action + move。每句按显式动作独立成段，段长由拖手柄决定；连续无动作的句子签名相同，
+       由 runsOf 合并。空阵容返回空 key。 */
     function stageKeysOf(lines, stageRoles) {
         var late = {};
         lines.forEach(function (l) {

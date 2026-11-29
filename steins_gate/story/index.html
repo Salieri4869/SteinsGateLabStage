@@ -4,9 +4,10 @@
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>剧情模式 · Amadeus Demo</title>
-    <link rel="stylesheet" href="story.css">
-    <link rel="stylesheet" href="subwin.css">
-    <link rel="stylesheet" href="menu.css">
+    <link rel="stylesheet" href="static/css/story.css">
+    <link rel="stylesheet" href="static/css/subwin.css">
+    <link rel="stylesheet" href="static/css/phone.css">
+    <link rel="stylesheet" href="static/css/menu.css">
 
     <!-- 加载顺序是 SDK 硬契约，与 steins_gate/index.html 保持一致 -->
     <script src="../../common/gl_arm_pose.js"></script>
@@ -20,12 +21,13 @@
     <script src="../../common/config_validator.js"></script>
     <script src="../../common/action_config.js"></script>
     <script src="../../common/emote_core.js"></script>
-    <script src="ui/sg-dialog.js"></script>
+    <script src="static/js/sg-dialog.js"></script>
     <!-- 时间轴纯算法（无 DOM）：story.js 与 edit.js 共用，先于两者加载 -->
     <script src="../edit/timeline-core.js"></script>
-    <script src="story.js"></script>
-    <script src="subwin.js"></script>
-    <script src="menu.js"></script>
+    <script src="static/js/story.js"></script>
+    <script src="static/js/subwin.js"></script>
+    <script src="static/js/phone.js"></script>
+    <script src="static/js/menu.js"></script>
     <script src="../edit/edit.js"></script>
 </head>
 <body onload="EmoteDriver_Launch(startStory)">
@@ -66,8 +68,8 @@
         <div id="st-caret" class="is-off"></div>
         <div id="st-autoslot" aria-hidden="true">
             <div id="st-autoplate">
-                <img class="ap-base" src="ui/auto_base.webp" alt="">
-                <img class="ap-text" src="ui/auto_text.webp" alt="">
+                <img class="ap-base" src="static/ui/auto_base.webp" alt="">
+                <img class="ap-text" src="static/ui/auto_text.webp" alt="">
             </div>
         </div>
         <!-- 左上角日历子窗口：独立组件，图层由 subwin.js 注入。 -->
@@ -84,8 +86,14 @@
             <button type="button" class="pcbt pcbt-skip" data-key="skip"
                     title="SKIP：跳过已读（暂未接入）" aria-pressed="false"></button>
             <button type="button" class="pcbt pcbt-phone" data-key="phone"
-                    title="PHONE：手机（暂未接入）" aria-pressed="false">            </button>
+                    title="PHONE：展开本行可打开的手机；再按收回" aria-pressed="false">            </button>
         </div>
+    </div>
+
+    <!-- 手机界面：独立于 HUD 的 cover 层（与 canvas 同缩放规则），按本行演出 line.phone
+         播放 cellphone_*.psb.m 的展开/收起动画。角色(1) < 手机(4) < 对话框 HUD(5)。 -->
+    <div id="st-phone-layer" aria-hidden="true">
+        <div id="st-phone" hidden></div>
     </div>
 
     <!-- 系统菜单：独立于 HUD 的全屏覆盖层，按完整 1920×1080 画面等比居中，
