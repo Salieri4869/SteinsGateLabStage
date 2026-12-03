@@ -2075,6 +2075,8 @@
     var EDIT_PAGE = document.documentElement.getAttribute('data-editor') === '1';
 
     window.startStory = async function () {
+        // 加载开场的框体擦入：每次进入从 0 帧重播，绘字浮在框心不遮挡
+        if (window.SGLoading) window.SGLoading.play();
         // 对话框 UI 先就位（此时是收起的空窗），等第一名角色上完台再播开场
         state.dialog = window.SGDialog ? window.SGDialog.init() : null;
         try {

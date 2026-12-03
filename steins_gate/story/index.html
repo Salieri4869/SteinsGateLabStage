@@ -22,6 +22,7 @@
     <script src="../../common/action_config.js"></script>
     <script src="../../common/emote_core.js"></script>
     <script src="static/js/sg-dialog.js"></script>
+    <script src="static/js/loading.js"></script>
     <!-- 时间轴纯算法（无 DOM）：story.js 与 edit.js 共用，先于两者加载 -->
     <script src="../edit/timeline-core.js"></script>
     <script src="static/js/story.js"></script>
@@ -41,8 +42,16 @@
     </div>
 
     <div id="st-loading" role="status" aria-live="polite">
-        <div class="st-load-kicker">STORY MODE</div>
-        <div id="st-status">正在构筑世界线…</div>
+        <div class="st-load-art" aria-hidden="true">
+            <div class="st-load-masked">
+                <div class="st-load-frame"></div>
+                <div class="st-load-base"></div>
+            </div>
+        </div>
+        <div class="st-load-copy">
+            <div class="st-load-kicker">STORY MODE</div>
+            <div id="st-status">正在构筑世界线…</div>
+        </div>
     </div>
 
     <!-- 原顶部控制栏已移除：主页/编辑/全屏/剧本选择分别收进 SYSTEM 菜单的

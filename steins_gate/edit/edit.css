@@ -128,6 +128,56 @@
 .st-subwin-row .st-field { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .st-subwin-row .st-field > span { font-size: var(--fs-xs); color: var(--text-3); }
 .st-subwin-row input, .st-subwin-row select { width: 100%; min-width: 0; }
+/* 平铺日历：顶部 ‹ 月 ▾ › 现实，下面日期格 / 月份格共用一块面板。 */
+.st-cal-top { display: flex; align-items: center; gap: 5px; margin-bottom: 7px; }
+.st-cal-nav, .st-cal-title, .st-cal-real {
+    height: 24px; font-family: inherit; color: var(--text-3);
+    border-radius: var(--radius-sm); cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+}
+.st-cal-nav {
+    width: 24px; flex: none; display: grid; place-items: center; font-size: 14px; line-height: 1; padding: 0;
+    background: var(--surface-2); border: 1px solid var(--hairline);
+}
+.st-cal-title {
+    flex: 1; min-width: 0; font-size: var(--fs-md); color: var(--text-1);
+    background: transparent; border: 1px solid transparent;
+}
+.st-cal-title::after { content: " ▾"; font-size: 10px; color: var(--text-4); }
+.st-cal-title.is-month-view::after { content: " ▴"; color: var(--accent); }
+.st-cal-real { flex: none; padding: 0 8px; font-size: var(--fs-xs); background: transparent; border: 1px solid var(--hairline); }
+.st-cal-nav:hover { color: var(--accent); border-color: var(--accent-line); }
+.st-cal-title:hover { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
+.st-cal-real:hover { color: var(--accent); border-color: var(--accent-line); }
+.st-cal-real.is-on { color: var(--surface-0); background: var(--accent); border-color: var(--accent); }
+/* 面板高度随内容收缩，不在日期下方留空行。 */
+.st-cal-panel {
+    padding: 6px;
+    background: var(--surface-2); border: 1px solid var(--hairline); border-radius: var(--radius-sm);
+}
+.st-cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.st-cal-wd { text-align: center; font-size: 10px; color: var(--text-4); padding: 3px 0; border-bottom: 1px solid var(--hairline); margin-bottom: 3px; }
+.st-cal-wd.we { color: var(--text-3); }
+.st-cal-dcell, .st-cal-mcell {
+    display: grid; place-items: center; position: relative;
+    font-size: var(--fs-sm); color: var(--text-2);
+    border-radius: var(--radius-sm); cursor: pointer;
+    transition: background .12s, color .12s;
+}
+.st-cal-dcell { height: 27px; }
+.st-cal-mcell { height: 34px; }
+.st-cal-dcell.blank { cursor: default; }
+.st-cal-dcell:not(.blank):hover, .st-cal-mcell:hover { background: var(--surface-3); color: var(--text-1); }
+.st-cal-dcell.real::after, .st-cal-mcell.real::after {
+    content: ""; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+    width: 3px; height: 3px; border-radius: 50%; background: var(--text-4);
+}
+.st-cal-dcell.sel, .st-cal-mcell.sel { background: var(--accent); color: var(--surface-0); }
+.st-cal-dcell.sel::after, .st-cal-mcell.sel::after { background: var(--surface-0); }
+.st-cal-dcell.sel:hover, .st-cal-mcell.sel:hover { background: var(--accent); color: var(--surface-0); }
+.st-cal-months { display: none; grid-template-columns: repeat(4, 1fr); gap: 3px; padding-top: 2px; }
+.st-cal.is-month .st-cal-days { display: none; }
+.st-cal.is-month .st-cal-months { display: grid; }
 /* 资源抽屉分组标题：与项目区分开，弱色小字 */
 .wb-res-group-title {
     display: flex; align-items: baseline; gap: 6px;

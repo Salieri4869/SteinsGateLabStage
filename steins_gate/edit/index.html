@@ -37,6 +37,7 @@
     <script src="../../common/action_config.js"></script>
     <script src="../../common/emote_core.js"></script>
     <script src="static/js/sg-dialog.js"></script>
+    <script src="static/js/loading.js"></script>
     <!-- 时间轴纯算法（无 DOM）：story.js 与 edit.js 共用，先于两者加载 -->
     <script src="../edit/timeline-core.js"></script>
     <script src="static/js/story.js"></script>
@@ -253,8 +254,16 @@
                             <div class="wb-preview-grip" id="wb-pv-grip" title="拖动右下角，斜向调整预览与检查器"></div>
                             <!-- 载入动画（逐角色「加入角色」提示）限定在预览窗口内 -->
                             <div id="st-loading" role="status" aria-live="polite">
-                                <div class="st-load-kicker">LIVE PREVIEW</div>
-                                <div id="st-status">正在构筑世界线…</div>
+                                <div class="st-load-art" aria-hidden="true">
+                                    <div class="st-load-masked">
+                                        <div class="st-load-frame"></div>
+                                        <div class="st-load-base"></div>
+                                    </div>
+                                </div>
+                                <div class="st-load-copy">
+                                    <div class="st-load-kicker">LIVE PREVIEW</div>
+                                    <div id="st-status">正在构筑世界线…</div>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -382,9 +391,22 @@
                             <div class="wb-linebar-head">
                                 <span class="wb-linebar-title"><svg class="wb-voice-ico" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.1" fill="none"/><path d="M2 6.5h12M5 2v3M11 2v3" stroke="currentColor" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>日历 <em class="st-field-note">本行演出 · 留空＝沿用上一句／现实日期</em></span>
                             </div>
+                            <!-- 平铺日历：点顶部月份标题在「日期格 / 月份格」间切换；
+                                 「现实」清空月日回到沿用。月/日仍写入隐藏输入，复用原有写回链路。 -->
+                            <div class="st-cal" id="st-cal">
+                                <div class="st-cal-top">
+                                    <button type="button" class="st-cal-nav" id="st-cal-prev" title="上个月" aria-label="上个月">‹</button>
+                                    <button type="button" class="st-cal-title" id="st-cal-title" title="切换到月份选择">月</button>
+                                    <button type="button" class="st-cal-nav" id="st-cal-next" title="下个月" aria-label="下个月">›</button>
+                                    <button type="button" class="st-cal-real" id="st-cal-real" title="清空，沿用上一句／现实日期">现实</button>
+                                </div>
+                                <div class="st-cal-panel">
+                                    <div class="st-cal-days" id="st-cal-days"></div>
+                                    <div class="st-cal-months" id="st-cal-months"></div>
+                                </div>
+                            </div>
+                            <input type="hidden" id="sw-month"><input type="hidden" id="sw-day">
                             <div class="st-subwin-row">
-                                <label class="st-field"><span>月</span><input type="number" id="sw-month" min="1" max="12" placeholder="现实"></label>
-                                <label class="st-field"><span>日</span><input type="number" id="sw-day" min="1" max="31" placeholder="现实"></label>
                                 <label class="st-field"><span>星期</span><select id="sw-week">
                                     <option value="">现实</option><option value="0">日</option><option value="1">一</option>
                                     <option value="2">二</option><option value="3">三</option><option value="4">四</option>
@@ -395,7 +417,7 @@
                                     <option value="recv">来短信</option><option value="phone">来电</option>
                                 </select></label>
                             </div>
-                            <div class="st-live-note">有短信＝右上角静态小信封；来短信＝大信封动画并整窗右移；来电＝电话图标。只写改动的字段，其余沿用上一句。</div>
+                            <div class="st-live-note">点日期写入月 / 日，星期自动推导（可手动改）；点标题切换月份选择。有短信＝右上角静态小信封；来短信＝大信封动画并整窗右移；来电＝电话图标。只写改动的字段，其余沿用上一句。</div>
                         </section>
 
                         <!-- 手机：本行演出，选择谁掏出手机；留空沿用上一句，「关闭」收起 -->

@@ -3172,6 +3172,104 @@
         if (t && c) c.textContent = (t.value || '').length + ' 字';
     }
 
+    /* ---- 平铺日历：顶部标题在日期格 / 月份格间切换 ----
+       月、日写进隐藏输入 sw-month / sw-day，再派发 input 复用现有写回链路。
+       星期由日期推导后写入 sw-week，用户仍可手动改。年份只用于算星期与生成日历，
+       界面不显示，也不做年份快筛。 */
+    var CAL_WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+    var calState = { viewY: new Date().getFullYear(), viewM: new Date().getMonth() + 1, monthView: false };
+
+    function calRead() {
+        var mi = $('sw-month'), di = $('sw-day');
+        return {
+            month: mi && mi.value !== '' ? Number(mi.value) : null,
+            day: di && di.value !== '' ? Number(di.value) : null
+        };
+    }
+
+    function calWriteMonth(m) {
+        var el = $('sw-month'); if (!el) return;
+        setVal(el, m == null ? '' : m);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function calWriteDay(d) {
+        var el = $('sw-day'); if (!el) return;
+        setVal(el, d == null ? '' : d);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function calWriteWeek(w) {
+        var el = $('sw-week'); if (!el) return;
+        setVal(el, w == null ? '' : String(w));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function calRender() {
+        var root = $('st-cal'); if (!root) return;
+        var cur = calRead();
+        var today = new Date();
+        var y = calState.viewY, m = calState.viewM;
+        var title = $('st-cal-title'), real = $('st-cal-real');
+
+        root.classList.toggle('is-month', calState.monthView);
+        if (title) {
+            title.textContent = m + ' 月';
+            title.classList.toggle('is-month-view', calState.monthView);
+        }
+        if (real) real.classList.toggle('is-on', cur.month == null && cur.day == null);
+
+        // 月份格
+        var mg = $('st-cal-months');
+        if (mg) {
+            mg.innerHTML = '';
+            for (var mm = 1; mm <= 12; mm++) {
+                (function (mv) {
+                    var c = document.createElement('div');
+                    c.className = 'st-cal-mcell' + (mv === today.getMonth() + 1 ? ' real' : '') + (cur.month === mv ? ' sel' : '');
+                    c.textContent = mv + '月';
+                    c.addEventListener('click', function () {
+                        calWriteMonth(mv);
+                        calState.viewM = mv; calState.monthView = false;
+                        calRender();
+                    });
+                    mg.appendChild(c);
+                })(mm);
+            }
+        }
+
+        // 日期格
+        var wg = $('st-cal-days');
+        if (wg) {
+            wg.innerHTML = '';
+            CAL_WEEK.forEach(function (w, i) {
+                var s = document.createElement('div');
+                s.className = 'st-cal-wd' + (i === 0 || i === 6 ? ' we' : '');
+                s.textContent = w; wg.appendChild(s);
+            });
+            var first = new Date(y, m - 1, 1).getDay();
+            var days = new Date(y, m, 0).getDate();
+            for (var i = 0; i < first; i++) {
+                var b = document.createElement('div'); b.className = 'st-cal-dcell blank'; wg.appendChild(b);
+            }
+            for (var d = 1; d <= days; d++) {
+                (function (dd) {
+                    var c = document.createElement('div');
+                    c.className = 'st-cal-dcell' +
+                        (y === today.getFullYear() && m === today.getMonth() + 1 && dd === today.getDate() ? ' real' : '') +
+                        (cur.month === m && cur.day === dd ? ' sel' : '');
+                    c.textContent = dd;
+                    c.addEventListener('click', function () {
+                        calWriteMonth(m); calWriteDay(dd);
+                        calWriteWeek(new Date(y, m - 1, dd).getDay());
+                        calRender();
+                    });
+                    wg.appendChild(c);
+                })(d);
+            }
+        }
+    }
+
     function renderProps() {
         if (!state.scene) return;
         setVal($('st-title'), state.scene.title || '');
@@ -3182,6 +3280,9 @@
         swVal('sw-day', sw.day == null ? '' : sw.day);
         swVal('sw-week', sw.week == null ? '' : sw.week);
         swVal('sw-notify', sw.notify || 'none');
+        calState.viewM = sw.month == null ? (new Date().getMonth() + 1) : sw.month;
+        calState.monthView = false;
+        calRender();
         ST.setSubwin(sw);
         var phone = ST.phoneAt(state.sel);
         setVal($('phone-role'), phone || 'none');
@@ -3827,6 +3928,26 @@
                 markStale();
             });
         });
+        // 平铺日历：标题切月/日视图，左右翻月，现实清空月日并复位星期
+        var calTitle = $('st-cal-title');
+        if (calTitle) calTitle.addEventListener('click', function () {
+            calState.monthView = !calState.monthView; calRender();
+        });
+        var calPrev = $('st-cal-prev');
+        if (calPrev) calPrev.addEventListener('click', function () {
+            calState.viewM--; if (calState.viewM < 1) { calState.viewM = 12; calState.viewY--; } calRender();
+        });
+        var calNext = $('st-cal-next');
+        if (calNext) calNext.addEventListener('click', function () {
+            calState.viewM++; if (calState.viewM > 12) { calState.viewM = 1; calState.viewY++; } calRender();
+        });
+        var calReal = $('st-cal-real');
+        if (calReal) calReal.addEventListener('click', function () {
+            calWriteMonth(null); calWriteDay(null); calWriteWeek(null);
+            calState.viewY = new Date().getFullYear(); calState.viewM = new Date().getMonth() + 1;
+            calState.monthView = false; calRender();
+        });
+
         var phoneRoleSel = $('phone-role');
         if (phoneRoleSel) phoneRoleSel.addEventListener('input', function () {
             var line = lines()[state.sel];

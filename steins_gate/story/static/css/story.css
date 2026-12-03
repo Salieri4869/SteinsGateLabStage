@@ -1389,14 +1389,51 @@
         .st-var-paste-tip.is-ok { color: var(--accent); }
         .st-var-paste-tip.is-err { color: var(--amber); }
 
+        /* 加载开场：dialog.psb.m / NOTIFY.show（lastTime=30，30fps）。
+           JSON 里 L1「ダイアログ枠ワイプ」用 #mask/0 作 stencil，stc.wrt 1→0；
+           L0「ベース」opa 0→1，子层「ダイアログ枠」常显。两层同时受 stencil 擦除。
+           #mask/0 不是线性渐变，而是沿框体轮廓的灰度图，所以按 wrt 逐帧烘焙成
+           1920×512×30 的 alpha 序列；运行时只切 mask-position，60fps 由合成器承担。 */
         #st-loading {
             position: fixed; inset: 0; z-index: 9999;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+            display: flex; align-items: center; justify-content: center;
             background: rgba(4, 10, 14, .94);
-            /* 淡出要快：开场动画在 st-ready 的同一刻起跑，遮罩每多盖 0.1s，用户就少看 9% 的擦入 */
             transition: opacity .18s ease, visibility .18s ease;
         }
         html.st-ready #st-loading { opacity: 0; visibility: hidden; pointer-events: none; }
+        .st-load-art {
+            position: absolute; left: 50%; top: 50%;
+            width: 1920px; height: 512px;
+            transform: translate(-50%, -50%) scale(var(--load-scale, 1));
+            pointer-events: none;
+        }
+        .st-load-masked {
+            position: absolute; inset: 0;
+            -webkit-mask-image: url(../../static/ui/dialog-load-mask-sheet.webp);
+            mask-image: url(../../static/ui/dialog-load-mask-sheet.webp);
+            -webkit-mask-size: 1920px 15360px; mask-size: 1920px 15360px;
+            -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+            -webkit-mask-position: 0 var(--load-mask-y, 0px);
+            mask-position: 0 var(--load-mask-y, 0px);
+        }
+        .st-load-frame, .st-load-base {
+            position: absolute; left: 0; width: 1920px;
+            background-repeat: no-repeat; background-position: center top;
+        }
+        /* ダイアログ枠：1920×462，origin(960,235) → 画布 y=4 */
+        .st-load-frame { top: 4px; height: 462px; background-image: url(../../static/ui/dialog-load-frame.webp); }
+        /* ベース：1920×512，origin(960,256) → 画布 y=0；JSON 的 opa 0→1 由动画承担 */
+        .st-load-base {
+            top: 0; height: 512px;
+            background-image: url(../../static/ui/dialog-load-base.webp);
+            animation: st-load-base-fade 1s linear both;
+        }
+        @keyframes st-load-base-fade { from { opacity: 0; } to { opacity: 1; } }
+        .st-load-copy {
+            position: relative; z-index: 1;
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+            transform: translateY(76px);   /* 落进框心：框视觉中心在画布 y=235 */
+        }
         .st-load-kicker { font: 500 10px/1.6 ui-monospace, Consolas, monospace; letter-spacing: .3em; color: var(--accent); }
         #st-status { font-size: 13px; color: #dceae7; }
         #st-status:empty { display: none; }
